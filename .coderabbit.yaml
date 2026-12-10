@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+
+reviews:
+  profile: "assertive"
+  auto_review:
+    enabled: true
+    base_branches:
+      - "main"
+  path_filters:
+    - "!build/**"
+    - "!**/build/**"
+    - "!.gradle/**"
+    - "!**/.gradle/**"
+    - "!.idea/**"
+    - "!**/.idea/**"
+    - "!**/*.keystore"
+    - "!**/*.jks"
+    - "!local.properties"
+    - "!**/local.properties"
+    - "!scamguard-private/**"
+    - "!**/scamguard-private/**"
+  path_instructions:
+    - path: "**/AndroidManifest.xml"
+      instructions: |
+        Flag as a blocking issue if any permission other than BIND_NOTIFICATION_LISTENER_SERVICE or POST_NOTIFICATIONS is added, if <queries> is added, if any component's android:exported is missing or unnecessarily true, or if INTERNET appears outside app/src/debug/AndroidManifest.xml. List all added/removed permissions, <queries>, exported components, and INTERNET.
+    - path: "**/{*.gradle.kts,libs.versions.toml}"
+      instructions: |
+        Flag as a blocking issue every new dependency, plugin, or Gradle repository. Only Kotlin stdlib, first-party AndroidX (Compose), and standard Android/Kotlin Gradle plugins are allowed. No third-party libraries.
+    - path: "**/*.kt"
+      instructions: |
+        Flag as a blocking issue:
+        1. Any import from another box package (capture, alerts, alertstore, stats, family, status, widget, reminder, settings, setup). Boxes may only share engine-api and small interfaces; only ScamGuardApplication.kt wires boxes together.
+        2. Any logging (Log., println) containing notification title, body, sender, phone number, or dog name; any message text written to SharedPreferences, files, or Intent/PendingIntent extras; any data class holding message text whose toString() can leak it.
+        3. Any !! operator, swallowed exception (empty catch), hardcoded test values in production code, nesting deeper than 2, functions with more than 5 branches, functions over ~30 lines, or files over ~150 lines.
+    - path: "**/src/{test,androidTest}/**/*.kt"
+      instructions: |
+        Flag as a blocking issue any deleted test, @Ignore annotation, weakened assertion, or test that only passes because of hardcoded expected output.
+    - path: "**/*"
+      instructions: |
+        Flag as a blocking issue if this PR touches more than one box (except an isolated approved wiring change in ScamGuardApplication.kt) as a violation of the one-box-per-step rule.
+    - path: "{AGENTS.md,verify.sh,permissions-allowlist.txt,.coderabbit.yaml,.gitignore}"
+      instructions: |
+        Flag as a blocking issue: "guard file changed, requires human approval".
