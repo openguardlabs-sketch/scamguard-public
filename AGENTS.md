@@ -524,7 +524,12 @@ After **every** coding session, output a clear split summary before finishing:
 - **PROPOSED**: a local `pre-commit` hook that runs `verify.sh` (fast checks only) and rejects commits containing forbidden imports, `Log.` near message fields, `!!`, or changes to guard files without a `GUARD-OK` marker in the commit message written by the human.
 
 ### 21.5 Guard files (agent must not modify)
-`AGENTS.md`, `verify.sh`, `permissions-allowlist.txt`, the regression corpus, `.gitignore`, and signing/Gradle repository configuration. Changes to these come only from the human (or from an agent explicitly told to change a named guard file for a named reason, in its own commit).
+`AGENTS.md`, `verify.sh`, `permissions-allowlist.txt`, the regression corpus, `.gitignore`, `.coderabbit.yaml`, `.github/pull_request_template.md`, and signing/Gradle repository configuration. Changes to these come only from the human (or from an agent explicitly told to change a named guard file for a named reason, in its own commit).
+
+### 21.6 CodeRabbit watchdog
+- CodeRabbit reviews PRs on `scamguard-public` only; **never** connect it to `scamguard-private`.
+- `.coderabbit.yaml` and `.github/pull_request_template.md` are guard files.
+- CodeRabbit comments are advisory and do **not** replace `verify.sh` or human manual verification.
 
 ---
 
