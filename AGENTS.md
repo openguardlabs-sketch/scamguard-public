@@ -78,10 +78,11 @@ Follow Section 21. No work exists until it is committed; no step is done until i
 3. **No data leaves the device.**
    - Release build has **no `INTERNET` permission**.
    - `INTERNET` may appear only in the `debug` manifest (for local dev API testing) and later in a separate volunteer flavor.
-4. **Raw message text lives in RAM only.**
+4. **Raw message text lives in RAM only (cleared at 00:00).**
    - Never written to disk (`SharedPreferences`, SQLite, files) and never logged.
    - Logs may contain **package names only**.
-5. **Disk holds only numbers, timestamps, and settings**: daily detected count + its date, settings values, and timestamps.
+   - Elder is asked whether to share with family: if yes, share and delete from RAM; if no, auto-delete at `00:00`.
+5. **Disk holds only hashes, numbers, timestamps, scam kinds, and settings**: daily detected count + its date, deduplication/analytics records (hash, timestamp, scam kind/verdict) with a configurable retention period in Settings, settings values, and timestamps.
 6. **Backup disabled**: `android:allowBackup="false"` and data extraction / backup rules exclude everything.
 7. **Target SDK**: `targetSdk 36` (note: current `app/build.gradle.kts` has `minSdk = 34`, `targetSdk = 37`, `compileSdk = 37` — align `targetSdk` when ready). Any future native `.so` must support 16 KB pages (NDK r28+).
 8. **Package name**: Keep `com.example.mvpv1` for now. Rename before the first Play upload (including closed testing), because `applicationId` is permanent.
@@ -121,7 +122,7 @@ Follow Section 21. No work exists until it is committed; no step is done until i
 5. Lock screen shows a generic public version; details (app name and level) appear only after unlock.
 6. `DANGEROUS` = red with sound. `SUSPICIOUS` = amber, no sound, gentler wording (e.g., *"Check with your family before you tap anything"*).
 7. Tapping opens `ScamWarningActivity` with one fixed message per level and 3 buttons: **Call family**, **Message family**, **I understand** (no false-positive button).
-8. `"I understand"` deletes the card and its text from RAM and lowers the pile count. The daily detected count **never** goes down.
+8. Elder is asked if they want to share with family: if yes, share and delete the card/text from RAM; if no, auto-delete from RAM at `00:00`. `"I understand"` also deletes the card and its text from RAM and lowers the pile count. The daily detected count **never** goes down.
 
 ---
 

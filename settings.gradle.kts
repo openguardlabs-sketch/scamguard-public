@@ -24,4 +24,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "mvp v1"
 include(":app")
+include(":engine-api")
+include(":engine-stub")
  
