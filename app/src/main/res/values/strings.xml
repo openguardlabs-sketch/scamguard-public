@@ -1,3 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">mvp v1</string>
+    <string name="app_name">まもりガード</string>
+    <string name="dog_name">まもり</string>
+    <string name="status_protected_title">%1$sが お見守り中です</string>
+    <string name="status_protected_sub">安心してください、安全です</string>
+    <string name="status_off_title">お見守りが お休み中です</string>
+    <string name="status_off_sub">設定を確認してください</string>
+    <string name="rock_scams_title">怪しいメッセージを見る</string>
+    <string name="rock_scams_sub">確認待ち %1$d件</string>
+    <string name="rock_family_title">家族に連絡する</string>
+    <string name="rock_family_sub">電話・メッセージ</string>
+    <string name="rock_stats_title">今日の記録を見る</string>
+    <string name="rock_stats_sub">今日 %1$d件 ブロック</string>
+    <string name="preview_toggle_on">保護ON</string>
+    <string name="preview_toggle_off">保護OFF</string>
+    <string name="tap_feedback_format">「%1$s」を開きます（準備中）</string>
+    <string name="shiba_cd_walking">歩いている柴犬</string>
+    <string name="shiba_cd_resting">休んでいる柴犬</string>
+    <string name="settings_title">詳細設定</string>
+    <string name="sun_cd_settings">詳細設定（長押し）</string>
 </resources>
