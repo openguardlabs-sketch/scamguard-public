@@ -476,6 +476,9 @@ If any answer is "yes" or "unsure", stop and flag it before moving on.
 - Prefix with the box name (`capture:`, `alerts:`, `stats:`, `build:`, `docs:`).
 - Never commit secrets, keystores, `local.properties`, build outputs, or anything from `scamguard-private/`.
 
+### 19.6 Communication style
+- When discussing architecture, implementation, or trade-offs during development, use standard **industry technical terms** and add a short inline definition in parentheses `(...)` on first use so the human learns the terminology alongside the build.
+
 ---
 
 ## 20. End-of-Session GitHub & Open-Core Checklist
