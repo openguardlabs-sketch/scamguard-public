@@ -82,7 +82,7 @@ Follow Section 21. No work exists until it is committed; no step is done until i
    - Never written to disk (`SharedPreferences`, SQLite, files) and never logged.
    - Logs may contain **package names only**.
    - Elder is asked whether to share with family: if yes, share and delete from RAM; if no, auto-delete at `00:00`.
-5. **Disk holds only hashes, numbers, timestamps, scam kinds, and settings**: daily detected count + its date, deduplication/analytics records (hash, timestamp, scam kind/verdict) with a configurable retention period in Settings, settings values, and timestamps.
+5. **Disk holds only numbers, timestamps, and settings**: daily detected count + its date (`DailyStats`), settings values, and status timestamps. (Multi-day salted/HMAC hash analytics records and retention pruning are deferred post-MVP.)
 6. **Backup disabled**: `android:allowBackup="false"` and data extraction / backup rules exclude everything.
 7. **Target SDK**: `targetSdk 36` (note: current `app/build.gradle.kts` has `minSdk = 34`, `targetSdk = 37`, `compileSdk = 37` — align `targetSdk` when ready). Any future native `.so` must support 16 KB pages (NDK r28+).
 8. **Package name**: Keep `com.example.mvpv1` for now. Rename before the first Play upload (including closed testing), because `applicationId` is permanent.
@@ -92,7 +92,7 @@ Follow Section 21. No work exists until it is committed; no step is done until i
 
 ## 2. Architecture: Boxes (One Job Each)
 
-- `capture/` — Notification listener, extractor, deduplicator, hardcoded target app list. Sends each message to the engine. Depends on: `engine-api` and `AlertSink`.
+- `capture/` — Notification listener, extractor, RAM-only SHA-256 deduplicator, hardcoded target app list. Scans 1-on-1 and group chats. Depends on: `engine-api`, `AlertSink`, and `CaptureHost`.
 - `engine-api`, `engine-stub`, `engine-core` — Message in; `SAFE` / `SUSPICIOUS` / `DANGEROUS` out. Depends on: nothing.
 - `alerts/` — Heads-up notification (private and public versions) and `ScamWarningActivity`. Depends on: `AlertStore`.
 - `alertstore/` — In-RAM cards. Deleted on `"I understand"`. Depends on: nothing.
@@ -161,6 +161,7 @@ Follow Section 21. No work exists until it is committed; no step is done until i
 - Widget: still images only, shows `"Last checked HH:mm"`, pinned during setup via `requestPinAppWidget`.
 - Terms & conditions carry a force-stop exception; setup links to battery & autostart settings.
 - `SilenceMonitor`: watches only the apps admin ticked during setup (no `<queries>`). Default window: 24h (adjustable in Advanced Settings).
+  - Never call `resolveActivity()` or `getPackageInfo()` without `<queries>` on API 34+; launch `startActivity()` directly inside `try/catch (ActivityNotFoundException)`.
   - Silence on one app: soft nudge once per streak with **Open notification settings** (fail gracefully if app not installed) and **Remove from list** (stops nudges only; `TargetAppRegistry` scanning continues).
   - Silence on all watched apps at once: treated as protection-off signal.
 
@@ -180,6 +181,7 @@ Follow Section 21. No work exists until it is committed; no step is done until i
 ## 9. Setup
 
 - **Mandatory** (turns protection ON): Notification Access + `POST_NOTIFICATIONS`. If only one is granted, status reads `OFF`.
+  - Play Store requirement: show an in-app **Prominent Disclosure + Affirmative Consent** screen before opening `Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`, and link a public Privacy Policy URL.
 - **Extras checklist** (admin finishes anytime): family number, apps to watch, battery exemption, pin widget, dog name, reminder time.
 
 ---
@@ -196,7 +198,7 @@ Follow Section 21. No work exists until it is committed; no step is done until i
 1. Manifest hardening — **done**
 2. Listener skeleton, package names only — **done** (`ScamNotificationListenerService.kt`)
 3. `engine-api` and `engine-stub` — **done** (`:engine-api`, `:engine-stub`)
-4. Capture pipeline (`extractor`, `deduplicator`, `TargetAppRegistry`) — **done**
+4. Capture pipeline (`extractor`, RAM-only SHA-256 `deduplicator`, `TargetAppRegistry`, `AlertSink`, `CaptureHost`) — **done** (merged to `main`; pending Step 6 wiring for on-device smoke test)
 5. `AlertStore` (RAM) — **done** (`step-05-done`)
 6. `DailyStats` — **NEXT**
 7. Alerts: notification and `ScamWarningActivity`
@@ -231,7 +233,7 @@ One folder per box under the app's main package. Nothing else sits at the packag
 com.example.mvpv1/
   ScamGuardApplication.kt        # the ONLY wiring file
   MainActivity.kt
-  capture/                       # ScamNotificationListenerService, Extractor, Deduplicator, TargetAppRegistry
+  capture/                       # ScamNotificationListenerService, Extractor, Deduplicator, TargetAppRegistry, AlertSink, CaptureHost
   alerts/                        # AlertNotifier, ScamWarningActivity, AlertSink impl
   alertstore/                    # AlertStore, AlertCard (RAM only)
   stats/                         # DailyStats
@@ -311,19 +313,19 @@ Engine code (`:engine-api`, `:engine-stub`) uses separate Gradle modules.
   - Launcher `MainActivity`: `exported="true"`.
   - `ScamWarningActivity`, receivers, widget provider: `exported="false"` unless the system strictly requires otherwise (the widget provider needs its `APPWIDGET_UPDATE` filter; keep everything else minimal).
 - `android:allowBackup="false"`, plus `dataExtractionRules` and `fullBackupContent` that exclude every domain.
-- No `<uses-permission>` beyond Section 1. No `<queries>`. No `<uses-library>`.
+- No `<uses-permission>` beyond Section 1. No `<queries>`. No app-declared `<uses-library>` (standard AndroidX dependencies merge `androidx.window.*`, `androidx.startup`, and `androidx.profileinstaller` entries automatically).
 - Manifest changes need an explicit mention in the session summary (Section 20).
 
 ### 15.2 NotificationListenerService
 1. **Target app filter first.** The first thing `onNotificationPosted` does is check `sbn.packageName` against `TargetAppRegistry`. Non-target and own-package notifications return immediately, before touching `extras`.
 2. **Ignore our own notifications** (`sbn.packageName == packageName`) to avoid loops.
 3. **Ignore group summaries** (`Notification.FLAG_GROUP_SUMMARY`) and ongoing/foreground-service notifications unless a specific app requires otherwise.
-4. **Extraction** reads only from `notification.extras`:
+4. **Extraction** reads only from `notification.extras` (scans both 1-on-1 and group chats; no group-chat skip toggle in MVP):
    - Title/sender: `Notification.EXTRA_TITLE` (fall back to `EXTRA_CONVERSATION_TITLE`).
-   - Body: prefer `EXTRA_BIG_TEXT`, then `EXTRA_TEXT`; for messaging-style notifications also read `EXTRA_MESSAGES` (array of `Bundle`, read each `text`) and `EXTRA_TEXT_LINES`.
+   - Extraction priority: emit each non-blank message in `EXTRA_MESSAGES` (`MessagingStyle`) individually (`senderPerson?.name` fallback to title), else each line in `EXTRA_TEXT_LINES`, else `EXTRA_BIG_TEXT` before `EXTRA_TEXT`.
    - Convert every `CharSequence` with `toString()`; treat `null` as empty string.
-   - Detect `isRedacted` (Android 15+ sensitive-content redaction) and set the flag instead of guessing; the engine decides what to do with it.
-5. **Deduplication**: key on `(packageName, titleOrSender, body)` hashed in RAM (e.g., `hashCode` or a short `String.hashCode()`-based composite) with a short expiry window (default 30 s, constant in one place). The key store is RAM only and holds **hashes**, never plain text. Messaging apps often re-post the same notification when updated — that must not create a second alert.
+   - `isRedacted`: Android 15/16 exposes no public `FLAG_REDACTED` or `isRedacted` SDK API (`RECEIVE_SENSITIVE_NOTIFICATIONS` is `signature|preinstalled|knownSigner|role` only); keep `isRedacted = false` until Step 13 real-device testing.
+5. **Deduplication**: RAM-only SHA-256 of length-prefixed `(appPackage, titleOrSender, body)` — never persisted to `SharedPreferences` or disk. Combine two RAM-only layers using an injected `Clock`: (a) active notification line tracking keyed by `sbn.key` (cleared in `onNotificationRemoved(sbn)` and lazily at `00:00`), and (b) a 30 s sliding window (constant in one place). Messaging apps often re-post or append to the same notification — neither must drop a new message nor double-count an old one.
 6. **Lifecycle**:
    - `onListenerConnected`: set status ON (if `POST_NOTIFICATIONS` is also granted), reschedule the daily reminder.
    - `onListenerDisconnected`: set status UNKNOWN/OFF per Section 7 and call `NotificationListenerService.requestRebind(ComponentName(this, ScamNotificationListenerService::class.java))`.
@@ -364,11 +366,11 @@ Engine code (`:engine-api`, `:engine-stub`) uses separate Gradle modules.
 - Use only `ACTION_DIAL` (`tel:` URI) and `ACTION_SEND` / `ACTION_SENDTO`. Never `ACTION_CALL`.
 - Build URIs with `Uri.fromParts` or `Uri.encode` so numbers/text cannot break the URI.
 - Add `Intent.FLAG_ACTIVITY_NEW_TASK` when starting from a non-Activity context.
-- Wrap in `try/catch (ActivityNotFoundException)` and show the friendly message.
+- Wrap in `try/catch (ActivityNotFoundException)` and show the friendly message. Never call `resolveActivity()` beforehand (blocked for non-system apps without `<queries>` on API 34+).
 - Message sharing default is **metadata-only**: app name, level, time. Full-text sharing only when the admin setting is on and the card still exists in RAM.
 
 ### 15.7 Alarms and reminders
-- `AlarmManager.set(...)` / `setWindow(...)` (inexact) only. No `setExact*`, no `setAlarmClock`.
+- `AlarmManager.setAndAllowWhileIdle(...)` (inexact, fires during Doze without requiring `SCHEDULE_EXACT_ALARM`) only. No `setExact*`, no `setAlarmClock` (plain `set()`/`setWindow()` are deferred during Doze).
 - The alarm triggers a `BroadcastReceiver` with `FLAG_IMMUTABLE` `PendingIntent`; the receiver does minimal work, posts the notification, reschedules, and returns.
 - Rescheduling happens on alarm fire and `onListenerConnected`. There is no boot receiver by design (Section 8), so document this limitation in user-facing help if needed.
 
@@ -377,22 +379,22 @@ Engine code (`:engine-api`, `:engine-stub`) uses separate Gradle modules.
 - The widget reads only the status value and the last-checked timestamp — never stats content or cards.
 
 ### 15.9 Build files
-- `build.gradle.kts` dependencies: only AndroidX Compose BOM/UI/Material3/Activity-Compose and the Kotlin/Android Gradle plugins. Adding anything else requires a written decision in this file first.
-- Release build type: `isMinifyEnabled = true`, `isShrinkResources = true` (R8 is part of the toolchain, not a dependency). Keep rules minimal — no keep-everything rules.
-- `INTERNET` appears **only** in `app/src/debug/AndroidManifest.xml`. After any manifest or Gradle change, verify the merged release manifest (`./gradlew :app:processReleaseMainManifest`, then inspect `app/build/intermediates/merged_manifests/release/`) contains no forbidden permissions.
+- `build.gradle.kts` dependencies: only `:engine-api`, `:engine-stub` (or `:engine-core`), AndroidX Compose BOM/UI/Material3/Activity-Compose, `core-ktx`, `lifecycle-runtime-ktx`, standard test dependencies (`junit`, Compose UI test), and the Kotlin/Android Gradle plugins. Adding anything else requires a written decision in this file first.
+- Release build type: target is `isMinifyEnabled = true`, `isShrinkResources = true` (AGP 9 `optimization { enable = true }`) before Step 14 release; currently `app/build.gradle.kts` has `optimization { enable = false }` during early development. Keep ProGuard rules minimal — no keep-everything rules.
+- `INTERNET`, if ever needed for local dev testing, may appear **only** in `app/src/debug/AndroidManifest.xml` (not needed/created in offline baseline). After any manifest or Gradle change, verify the merged release manifest (`./gradlew :app:processReleaseMainManifest`, then inspect `app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml`) contains no forbidden permissions.
 - Do not enable analytics, crash SDKs, or Google Play Services dependencies.
-- **PROPOSED**: test-only dependencies (JUnit, `kotlin-test`) are allowed in `testImplementation` because they never ship in the APK. If you prefer a strict reading of Rule 1, say so and tests will use only `kotlin.test`-free plain assertions or instrumented checks. Confirm before step 3.
+- **AGREED**: test-only dependencies (`junit`) are allowed in `testImplementation` because they never ship in the APK.
 
 ---
 
 ## 16. Engine Rules (`engine-api`, `engine-stub`, `engine-core`)
 
-1. `engine-api` contains only: the input model, the verdict enum, the `ScamEngine` interface, and `EngineProvider` contract. No Android imports unless unavoidable; prefer pure Kotlin so it is unit-testable and portable.
-2. The interface is synchronous and side-effect free: `fun classify(message: IncomingMessage): Verdict`. It must **never** log, store, or transmit the message.
+1. `engine-api` contains only: the input model (`MessageInput`), the verdict enum (`Verdict`), and the `ScamEngine` interface (`EngineProvider` lives in `engine-stub` / `engine-core`). No Android imports unless unavoidable; prefer pure Kotlin so it is unit-testable and portable.
+2. The interface is synchronous and side-effect free: `fun evaluate(input: MessageInput): Verdict`. It must **never** log, store, or transmit the message.
 3. The input model:
    - Fields exactly as Section 4. Add new fields only with defaults, so existing engines still compile (e.g., `val isSensitive: Boolean = false`).
    - `toString()` is overridden to hide `titleOrSender` and `body`.
-4. `engine-stub` is deliberately dumb and deterministic: a tiny keyword/URL heuristic good enough to drive end-to-end tests. Document in KDoc that it is a placeholder and not the real detection logic.
+4. `engine-stub` is deliberately dumb and deterministic: currently returns `Verdict.SAFE` for wiring baseline and will add a tiny keyword/URL heuristic in Step 6 wiring to drive end-to-end tests. Document in KDoc that it is a placeholder and not the real detection logic.
 5. `engine-stub` and `engine-core` both expose `EngineProvider.create(): ScamEngine`. The app depends on **one** of them selected by build configuration; `capture/` never names a concrete engine class.
 6. No network, no file access, no `Context` in the public contract. If the private engine needs resources, it gets them in its own `create()`.
 7. The enum KDoc must contain the exact `SUSPICIOUS` / `DANGEROUS` definitions from Section 4.
@@ -405,8 +407,8 @@ Engine code (`:engine-api`, `:engine-stub`) uses separate Gradle modules.
 2. Prefer **pure JVM unit tests**. Design boxes so logic (dedupe window, day rollover, status calculation, extraction from a `Bundle`-like abstraction) can be tested without a device. Isolate Android calls behind a thin wrapper.
 3. Fake dependencies by hand (small classes implementing the box's interface). No mocking libraries.
 4. Required test cases per step:
-   - Step 3 engine: stub returns each verdict for chosen sample inputs; unknown/empty input returns `SAFE`; `toString()` does not leak text.
-   - Step 4 capture: non-target app ignored; own package ignored; group summary ignored; duplicate within window ignored; duplicate after window passes; redacted notification sets `isRedacted`; null extras do not crash.
+   - Step 3 engine: stub returns `SAFE` for baseline (and each verdict for sample inputs once Step 6 keyword heuristic is added); `MessageInput.toString()` does not leak text.
+   - Step 4 capture: target allowlist rejects non-target and own package; group summary flags ignored; `EXTRA_MESSAGES` / `EXTRA_TEXT_LINES` / `EXTRA_BIG_TEXT` extracted per line; duplicate within 30s window ignored; duplicate after window passes; `sbn.key` active-line tracking prevents double-count across updates and clears on `onNotificationRemoved` / midnight; null extras guard verified in `Extractor.toSnapshot` (`isRedacted` deferred to Step 13).
    - Step 5 AlertStore: add, remove on "I understand", pile count lowers, nothing survives a new instance (RAM only).
    - Step 6 DailyStats: increments; survives re-instantiation; day change reads `0`; count never decrements.
    - Step 7 alerts: unique IDs; public version present; no message text in `PendingIntent` extras; `ScamWarningActivity` opens with a missing card.
