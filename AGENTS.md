@@ -469,6 +469,8 @@ If any answer is "yes" or "unsure", stop and flag it before moving on.
 - [ ] No message text in logs, disk, intents, `toString()`, or exceptions.
 - [ ] Framework callbacks cannot throw.
 - [ ] Tests added and passing; manual verification steps written.
+- [ ] Critic & Auditor pass completed (decisions challenged, edge cases checked, all claims verified against real files/output).
+- [ ] Non-tech-savvy customer simulation run (what they think, feel, and understand).
 - [ ] Section 20 summary produced.
 
 ### 19.5 Commit conventions
@@ -478,6 +480,20 @@ If any answer is "yes" or "unsure", stop and flag it before moving on.
 
 ### 19.6 Communication style
 - When discussing architecture, implementation, or trade-offs during development, use standard **industry technical terms** and add a short inline definition in parentheses `(...)` on first use so the human learns the terminology alongside the build.
+
+### 19.7 Mandatory Critic, Auditor & Customer Simulation Feedback Loop
+*(Active for every coding and design session from now on until the app works end-to-end.)*
+1. **Critic & Auditor loop on every decision and code change**:
+   - After proposing a decision or finishing a code change (before marking anything done), run a dedicated **Critic & Auditor** check (ideally via an adversarial `critic` subagent):
+     - **Critic**: challenge assumptions, look for Android 14–16 / OEM edge cases, failure modes, and UX traps.
+     - **Auditor**: check strict compliance with Sections 0, 1, and 14–18, and **verify every claim** (file paths, symbol names, manifest output, build/test results) directly against actual files and command output.
+   - Any Critical/High finding is fixed or explicitly escalated to the human before wrapping up.
+2. **Post-session non-tech-savvy customer simulation**:
+   - At the end of **every** session (coding or decision-making), simulate a **non-tech-savvy elder customer** using the app with the session's changes/decisions.
+   - Report concretely:
+     - **What they do**: how they navigate or react in real life (including panic or confusion).
+     - **What they think & feel**: trust, fear, false safety, frustration.
+     - **What they understand vs. misunderstand**: whether the copy, buttons, and behavior communicate the truth accurately.
 
 ---
 
@@ -493,6 +509,8 @@ After **every** coding session, output a clear split summary before finishing:
 - **Deviations** from the plan or from this file, each with its reason (or "none").
 - **Size check**: files changed, lines added, longest function, deepest nesting (Section 0.4 budgets).
 - **Git status**: commits made, branch, tag created (Section 21), and the result of `verify.sh`.
+- **Critic & Auditor verification**: key challenges raised, edge cases checked, and verification evidence for all claims.
+- **Non-tech-savvy customer simulation**: what a non-technical user thinks, feels, and understands after this session's changes/decisions.
 - **Open questions / decisions needed** before the next step.
 - **Push to `scamguard-public` (GitHub)**: public boxes (`capture/`, `alerts/`, `alertstore/`, `stats/`, `family/`, `status/`, `widget/`, `reminder/`, `settings/`, `setup/`, UI, `ScamGuardApplication.kt`, `engine-api`, `engine-stub`, `AGENTS.md`, build config).
 - **Keep private (`scamguard-private` / local-only, never push to public)**: `engine-core` (closed model/rules/weights), debug-only `INTERNET` / local dev API configs, signing keystores, `local.properties`, and any volunteer-flavor code.
