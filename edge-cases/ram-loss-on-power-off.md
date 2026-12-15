@@ -8,7 +8,11 @@
 - Daily detection count (`DailyStats`).
 - Deduplication / analytics records (message hash, timestamp, scam kind).
 
-## Questions to Solve Later
-1. **Elder UI / `AlertStore`:** If `DailyStats > 0` for today or a warning notification was already shown, but RAM was wiped on reboot/process kill, should the app show a metadata-only fallback card (e.g., app name + timestamp + scam level, without message text) or show nothing in the pile?
+## Decisions So Far (Dec 15, 2026)
+- `AlertStore` remains purely volatile (RAM-only, empty on restart).
+- Post-kill / fallback cards remain dismissible and show friendly Shiba copy (e.g., *"Sorry, Shiba lost it..."*) while metadata (`DailyStats`, hashes/timestamps/verdict) remains tracked in `stats/`.
+
+## Questions Still Open
+1. **Elder UI Card Pile:** Exact layout when `DailyStats > 0` after a process kill (1 summary notice vs. metadata-derived placeholder cards).
 2. **Notification tap after process kill:** If the user taps a heads-up notification after the process was killed, `ScamWarningActivity` / `FamilyEmergencyHelper` must fall back cleanly to a metadata-only summary without crashing.
 3. **7 PM Daily Reminder:** `DailyStats` still preserves the count, so the reminder remains accurate.

@@ -6,13 +6,13 @@ Built around the `AGENTS.md` architecture (one small box/feature per evening, ze
 ---
 
 ## Week 1 (Days 1–7): The Foundation & "Zero-Trust Privacy" Core
-*(Days 1–2 are already built in the repo—use them to film strong opening hooks for Week 1.)*
+*(Days 1–3 are already built in the repo—use them to film strong opening hooks for Week 1.)*
 
 | Day | Dev Milestone (Evening Slice) | Instagram Reel Hook / Angle |
 |---|---|---|
 | **Day 1** | **Manifest Hardening & Permission Rules** *(Done)* | "Why my anti-scam app refuses to ask for SMS, Call Log, or Internet permissions." |
 | **Day 2** | **`:engine-api`, `:engine-stub` & `capture/` Pipeline** *(Done)* | "How an app reads scam notifications without sending a single word to the cloud." |
-| **Day 3** | **`AlertStore` (RAM Only) & `00:00` Auto-Wipe** | "Why every suspicious message self-destructs from RAM at midnight." |
+| **Day 3** | **`AlertStore` (RAM Only) & `00:00` Auto-Wipe** *(Done)* | "Why every suspicious message self-destructs from RAM at midnight." |
 | **Day 4** | **Power-Off / Process-Kill Edge Case Fallback** | "What happens if your phone dies while a scam alert is still in RAM?" |
 | **Day 5** | **`DailyStats` (Lazy Midnight Reset) & Analytics Schema** | "Tracking scam trends with hashes & timestamps—zero raw text saved to disk." |
 | **Day 6** | **`ScamGuardApplication.kt` Manual Wiring** | "Zero third-party libraries: wiring an entire Android app in 1 file." |
