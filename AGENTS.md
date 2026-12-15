@@ -469,7 +469,7 @@ If any answer is "yes" or "unsure", stop and flag it before moving on.
 - [ ] No message text in logs, disk, intents, `toString()`, or exceptions.
 - [ ] Framework callbacks cannot throw.
 - [ ] Tests added and passing; manual verification steps written.
-- [ ] Critic & Auditor pass completed (decisions challenged, edge cases checked, all claims verified against real files/output).
+- [ ] Critic & Auditor passes completed (`critic` for edge cases/assumptions; `auditor` cross-checked against Play Store policies, official Android docs, and actual files/output).
 - [ ] Non-tech-savvy customer simulation run (what they think, feel, and understand).
 - [ ] Section 20 summary produced.
 
@@ -483,12 +483,16 @@ If any answer is "yes" or "unsure", stop and flag it before moving on.
 
 ### 19.7 Mandatory Critic, Auditor & Customer Simulation Feedback Loop
 *(Active for every coding and design session from now on until the app works end-to-end.)*
-1. **Critic & Auditor loop on every decision and code change**:
-   - After proposing a decision or finishing a code change (before marking anything done), run a dedicated **Critic & Auditor** check (ideally via an adversarial `critic` subagent):
-     - **Critic**: challenge assumptions, look for Android 14–16 / OEM edge cases, failure modes, and UX traps.
-     - **Auditor**: check strict compliance with Sections 0, 1, and 14–18, and **verify every claim** (file paths, symbol names, manifest output, build/test results) directly against actual files and command output.
-   - Any Critical/High finding is fixed or explicitly escalated to the human before wrapping up.
-2. **Post-session non-tech-savvy customer simulation**:
+1. **Session startup — spin up `critic` and `auditor` subagents**:
+   - At the start of every new session, ensure both a **`critic`** subagent and an **`auditor`** subagent are defined/active.
+2. **Critic & Auditor loop on every decision and code change**:
+   - After proposing a decision or finishing a code change (before marking anything done), run both checks:
+     - **Critic (`critic` subagent)**: challenge assumptions, look for Android 14–16 / OEM edge cases, failure modes, and elder UX traps.
+     - **Auditor (`auditor` subagent)**:
+       1. Cross-check **every API, permission, manifest rule, lifecycle behavior, and store requirement** against **official Google Play Store policies** (`support.google.com/googleplay/android-developer`) and **official Android documentation / Android wiki & installed SDK** (`developer.android.com` + `android.jar`) so we never work from guesswork or stale assumptions.
+       2. Check strict compliance with Sections 0, 1, and 14–18, and **verify every claim** (file paths, symbol names, manifest output, build/test results) directly against actual files and command output.
+   - Any Critical/High finding from either subagent is fixed or explicitly escalated to the human before wrapping up.
+3. **Post-session non-tech-savvy customer simulation**:
    - At the end of **every** session (coding or decision-making), simulate a **non-tech-savvy elder customer** using the app with the session's changes/decisions.
    - Report concretely:
      - **What they do**: how they navigate or react in real life (including panic or confusion).
@@ -509,7 +513,7 @@ After **every** coding session, output a clear split summary before finishing:
 - **Deviations** from the plan or from this file, each with its reason (or "none").
 - **Size check**: files changed, lines added, longest function, deepest nesting (Section 0.4 budgets).
 - **Git status**: commits made, branch, tag created (Section 21), and the result of `verify.sh`.
-- **Critic & Auditor verification**: key challenges raised, edge cases checked, and verification evidence for all claims.
+- **Critic & Auditor verification**: key challenges raised, edge cases checked, Play Store / official Android doc citations verified by `auditor`, and verification evidence for all claims.
 - **Non-tech-savvy customer simulation**: what a non-technical user thinks, feels, and understands after this session's changes/decisions.
 - **Open questions / decisions needed** before the next step.
 - **Push to `scamguard-public` (GitHub)**: public boxes (`capture/`, `alerts/`, `alertstore/`, `stats/`, `family/`, `status/`, `widget/`, `reminder/`, `settings/`, `setup/`, UI, `ScamGuardApplication.kt`, `engine-api`, `engine-stub`, `AGENTS.md`, build config).
