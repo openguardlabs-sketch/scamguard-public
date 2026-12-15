@@ -2,7 +2,7 @@
 
 **Status**: Agreed in design chat (December 10, 2026)  
 **Current Workspace**: `/home/omarch/AndroidStudioProjects/mvpv1` (`com.example.mvpv1`)  
-**Next Action**: Step 3/4 — `engine-api` and `engine-stub` (pending decision: Gradle modules `:engine-api` / `:engine-stub` vs packages inside `:app`).
+**Next Action**: Step 6 — `stats/` (`DailyStats`).
 
 > How to read this file: **Section 0 is the contract and overrides everything else.** Sections 1–12 say **what** we are building and **why**. Sections 13–19 say **how to write the code**. Section 20 is the end-of-session checklist. Section 21 covers git. Section 22 covers what to do when stuck. If anything here conflicts with a request in chat, stop and ask before coding.
 
@@ -187,7 +187,7 @@ Follow Section 21. No work exists until it is committed; no step is done until i
 ## 10. Parked (Not in MVP) & Still Open
 
 - **Parked**: OTP + call correlation (private engine), engine reason codes shown to elder, volunteer flavor (`INTERNET` + share scam), Admin PIN, crash reporting code (use Play Console Android Vitals), experimental Shiba Canvas animation (widget stays still images), local LLM, C++ NDK, Play Billing.
-- **Still Open**: Elder main screen & card pile layout; behavior after reboot / process kill; where dog's name is set & empty-name fallback; `targetSdk` 36 vs 37; Gradle modules vs packages for `engine-api` / `engine-stub`.
+- **Still Open**: Elder main screen & card pile layout; behavior after reboot / process kill; where dog's name is set & empty-name fallback; `targetSdk` 36 vs 37.
 
 ---
 
@@ -195,10 +195,10 @@ Follow Section 21. No work exists until it is committed; no step is done until i
 
 1. Manifest hardening — **done**
 2. Listener skeleton, package names only — **done** (`ScamNotificationListenerService.kt`)
-3. `engine-api` and `engine-stub` — **NEXT**
-4. Capture pipeline (`extractor`, `deduplicator`, `TargetAppRegistry`)
-5. `AlertStore` (RAM)
-6. `DailyStats`
+3. `engine-api` and `engine-stub` — **done** (`:engine-api`, `:engine-stub`)
+4. Capture pipeline (`extractor`, `deduplicator`, `TargetAppRegistry`) — **done**
+5. `AlertStore` (RAM) — **done** (`step-05-done`)
+6. `DailyStats` — **NEXT**
 7. Alerts: notification and `ScamWarningActivity`
 8. Settings, family helper, `AdminGate`
 9. Elder Screen 2 and the Shiba
@@ -244,7 +244,7 @@ com.example.mvpv1/
   ui/                            # shared Compose theme/components only (no logic)
 ```
 
-Engine code (`engine-api`, `engine-stub`) is either two Gradle modules or two top-level packages — **decision pending (Section 10)**. Until decided, do not start step 3 without asking.
+Engine code (`:engine-api`, `:engine-stub`) uses separate Gradle modules.
 
 ### 13.2 Naming
 - Files: one top-level public class per file, file name = class name (`DailyStats.kt`).
