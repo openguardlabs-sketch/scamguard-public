@@ -469,7 +469,7 @@ If any answer is "yes" or "unsure", stop and flag it before moving on.
 - [ ] No message text in logs, disk, intents, `toString()`, or exceptions.
 - [ ] Framework callbacks cannot throw.
 - [ ] Tests added and passing; manual verification steps written.
-- [ ] Critic & Auditor passes completed (`critic` for edge cases/assumptions; `auditor` cross-checked against Play Store policies, official Android docs, and actual files/output).
+- [ ] Critic, Auditor, Red-Team, and Elder-User passes completed as applicable (`critic` for edge cases; `auditor` vs Play Store/Android docs; `red-team` for scammer bypasses; `elder-user` for UX/accessibility/copy).
 - [ ] Non-tech-savvy customer simulation run (what they think, feel, and understand).
 - [ ] Section 20 summary produced.
 
@@ -481,20 +481,19 @@ If any answer is "yes" or "unsure", stop and flag it before moving on.
 ### 19.6 Communication style
 - When discussing architecture, implementation, or trade-offs during development, use standard **industry technical terms** and add a short inline definition in parentheses `(...)` on first use so the human learns the terminology alongside the build.
 
-### 19.7 Mandatory Critic, Auditor & Customer Simulation Feedback Loop
+### 19.7 Mandatory Critic, Auditor, Red-Team & Elder-User Feedback Loop
 *(Active for every coding and design session from now on until the app works end-to-end.)*
-1. **Session startup — spin up `critic` and `auditor` subagents**:
-   - At the start of every new session, ensure both a **`critic`** subagent and an **`auditor`** subagent are defined/active.
-2. **Critic & Auditor loop on every decision and code change**:
-   - After proposing a decision or finishing a code change (before marking anything done), run both checks:
-     - **Critic (`critic` subagent)**: challenge assumptions, look for Android 14–16 / OEM edge cases, failure modes, and elder UX traps.
-     - **Auditor (`auditor` subagent)**:
-       1. Cross-check **every API, permission, manifest rule, lifecycle behavior, and store requirement** against **official Google Play Store policies** (`support.google.com/googleplay/android-developer`) and **official Android documentation / Android wiki & installed SDK** (`developer.android.com` + `android.jar`) so we never work from guesswork or stale assumptions.
-       2. Check strict compliance with Sections 0, 1, and 14–18, and **verify every claim** (file paths, symbol names, manifest output, build/test results) directly against actual files and command output.
-   - Any Critical/High finding from either subagent is fixed or explicitly escalated to the human before wrapping up.
-3. **Post-session non-tech-savvy customer simulation**:
-   - At the end of **every** session (coding or decision-making), simulate a **non-tech-savvy elder customer** using the app with the session's changes/decisions.
-   - Report concretely:
+1. **Session startup — spin up the review subagents**:
+   - At the start of every new session, ensure **`critic`**, **`auditor`**, **`red-team`**, and **`elder-user`** subagents are defined/active.
+2. **Multi-agent loop on every decision and code change**:
+   - After proposing a decision or finishing a code change (before marking anything done), run the relevant checks:
+     - **Critic (`critic` subagent)**: challenge assumptions, look for Android 14–16 / OEM edge cases, failure modes, and architecture/box traps.
+     - **Auditor (`auditor` subagent)**: cross-check **every API, permission, manifest rule, lifecycle behavior, and store requirement** against **official Google Play Store policies** (`support.google.com/googleplay/android-developer`) and **official Android documentation & installed SDK** (`developer.android.com` + `android.jar`), check strict compliance with Sections 0, 1, and 14–18, and **verify every claim** directly against actual files and command output.
+     - **Red-Team (`red-team` subagent)**: think like an active scammer (crafted messages, coalescing/dedupe evasion, live phone coaching past `AdminGate`, Sharesheet hijacking, engine evasion) on security, capture, sharing, admin, and engine steps.
+     - **Elder-User (`elder-user` subagent)**: blindly test UI copy, screens, alerts, setup, and accessibility (200% font scale, TalkBack, >=48dp touch targets, >=4.5:1 contrast, non-color-only status) as a non-tech-savvy 72-year-old under panic.
+   - Any Critical/High finding from any subagent is fixed or explicitly escalated to the human before wrapping up.
+3. **Post-session non-tech-savvy customer summary**:
+   - At the end of **every** session (coding or decision-making), include the **`elder-user` simulation** for the session's changes/decisions:
      - **What they do**: how they navigate or react in real life (including panic or confusion).
      - **What they think & feel**: trust, fear, false safety, frustration.
      - **What they understand vs. misunderstand**: whether the copy, buttons, and behavior communicate the truth accurately.
@@ -513,8 +512,8 @@ After **every** coding session, output a clear split summary before finishing:
 - **Deviations** from the plan or from this file, each with its reason (or "none").
 - **Size check**: files changed, lines added, longest function, deepest nesting (Section 0.4 budgets).
 - **Git status**: commits made, branch, tag created (Section 21), and the result of `verify.sh`.
-- **Critic & Auditor verification**: key challenges raised, edge cases checked, Play Store / official Android doc citations verified by `auditor`, and verification evidence for all claims.
-- **Non-tech-savvy customer simulation**: what a non-technical user thinks, feels, and understands after this session's changes/decisions.
+- **Critic, Auditor, Red-Team & Elder-User verification**: key challenges raised, edge cases and scammer-bypass checks, Play Store / official Android doc citations verified by `auditor`, and verification evidence for all claims.
+- **Non-tech-savvy customer simulation (`elder-user`)**: what a non-technical user thinks, feels, and understands after this session's changes/decisions.
 - **Open questions / decisions needed** before the next step.
 - **Push to `scamguard-public` (GitHub)**: public boxes (`capture/`, `alerts/`, `alertstore/`, `stats/`, `family/`, `status/`, `widget/`, `reminder/`, `settings/`, `setup/`, UI, `ScamGuardApplication.kt`, `engine-api`, `engine-stub`, `AGENTS.md`, build config).
 - **Keep private (`scamguard-private` / local-only, never push to public)**: `engine-core` (closed model/rules/weights), debug-only `INTERNET` / local dev API configs, signing keystores, `local.properties`, and any volunteer-flavor code.
