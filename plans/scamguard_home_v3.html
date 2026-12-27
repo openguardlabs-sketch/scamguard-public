@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#FAF6EC">
+<title>まもりガード — ホーム画面プレビュー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #FAF6EC;
+  --sky: #CFE7F5;
+  --sage: #7FA858;
+  --ink: #23211C;
+  --danger: #893929;
+  --warning: #704600;
+  --pine: #255940;
+  --type: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #E5E9E2;
+  color: var(--ink);
+  font-family: var(--type);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 3px solid #165B9C;
+  outline-offset: 4px;
+}
+
+button:disabled { cursor: default; }
+[hidden] { display: none !important; }
+svg { display: block; flex-shrink: 0; }
+
+.symbols {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 26px 24px 40px;
+}
+
+.controls {
+  width: min(100%, 1100px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  color: #34463A;
+}
+
+.controls-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.controls-title svg { width: 18px; height: 18px; }
+
+.state-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid #C4CDC2;
+  border-radius: 13px;
+  background: #F4F6F1;
+}
+
+.state-option,
+.scale-switch {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 150ms, color 150ms;
+}
+
+.state-option:hover,
+.scale-switch:hover { background: #E0E8DD; }
+
+.state-option[aria-pressed="true"] {
+  background: var(--pine);
+  color: white;
+  box-shadow: 0 2px 3px #1F392822;
+}
+
+.state-option[data-state="warning"] { color: var(--warning); }
+.state-option[data-state="danger"] { color: var(--danger); }
+.state-option[data-state="warning"][aria-pressed="true"] { background: var(--warning); color: white; }
+.state-option[data-state="danger"][aria-pressed="true"] { background: var(--danger); color: white; }
+.state-option svg { width: 16px; height: 16px; }
+
+.scale-switch {
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1px solid #C4CDC2;
+  background: #F4F6F1;
+  border-radius: 13px;
+}
+
+.switch-track {
+  display: flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 20px;
+  background: #AAB7AA;
+  transition: background 180ms;
+}
+
+.switch-knob {
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px #0002;
+  transition: transform 180ms;
+}
+
+.scale-switch[aria-checked="true"] .switch-track { background: var(--pine); }
+.scale-switch[aria-checked="true"] .switch-knob { transform: translateX(14px); }
+
+.stage {
+  position: relative;
+  width: min(100%, 416px);
+}
+
+.phone {
+  --scale: 1;
+  width: 100%;
+  height: 824px;
+  padding: 9px;
+  border: 1px solid #161F19;
+  border-radius: 43px;
+  background: #29332D;
+  box-shadow:
+    inset 0 0 0 2px #465148,
+    inset 0 0 0 4px #222B25,
+    0 28px 48px -24px #253E354D,
+    0 8px 16px -8px #24332933;
+  position: relative;
+  isolation: isolate;
+}
+
+.phone::before,
+.phone::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  width: 4px;
+  border-radius: 0 3px 3px 0;
+  background: #36433A;
+  z-index: -1;
+}
+
+.phone::before { top: 164px; height: 76px; }
+.phone::after { top: 260px; height: 38px; }
+
+.phone.large { --scale: 2; }
+
+.screen {
+  height: 100%;
+  border-radius: 34px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  position: relative;
+}
+
+.system-bar {
+  height: 32px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 24px 0;
+  font-family: Arial, sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  color: #283C34;
+  background: var(--sky);
+  position: relative;
+  z-index: 3;
+}
+
+.camera {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 12px;
+  background: #202B26;
+  box-shadow: inset 0 0 0 3px #19201D;
+  border-radius: 50%;
+}
+
+.system-icons { width: 61px; height: 17px; }
+
+.home {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #819688 transparent;
+  scroll-behavior: smooth;
+  position: relative;
+}
+
+.home::-webkit-scrollbar { width: 5px; }
+.home::-webkit-scrollbar-thumb { background: #819688; border-radius: 8px; }
+
+.home-content {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+}
+
+.paper-grain {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  opacity: .095;
+  mix-blend-mode: multiply;
+}
+
+.hero {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--sky);
+  isolation: isolate;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px 0 23px;
+  min-height: 65px;
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #244B39;
+  font-weight: 700;
+  font-size: calc(21px * var(--scale));
+  line-height: 1.4;
+  letter-spacing: .025em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.brand-mark { width: 29px; height: 32px; }
+
+.seal {
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 51px;
+  height: 51px;
+  flex: 0 0 51px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.seal-art {
+  width: 42px;
+  height: 42px;
+  color: #A6543A;
+  transform: rotate(8deg);
+}
+
+.press-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.press-ring circle {
+  stroke-dasharray: 144.52;
+  stroke-dashoffset: 144.52;
+}
+
+.seal.holding .press-ring circle {
+  animation: press-progress 5s linear forwards;
+}
+
+@keyframes press-progress {
+  to { stroke-dashoffset: 0; }
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: var(--pine);
+  padding: 17px 12px 0;
+  position: relative;
+  z-index: 1;
+}
+
+.status-mark {
+  width: 100px;
+  height: 104px;
+  margin-bottom: 10px;
+  overflow: visible;
+}
+
+.status h1 {
+  margin: 0;
+  font-size: calc(47px * var(--scale));
+  line-height: 1.26;
+  font-weight: 700;
+  letter-spacing: .015em;
+  max-width: 100%;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.status h1 .latin { white-space: nowrap; }
+
+.status-message {
+  margin: 10px 0 0;
+  font-size: calc(20px * var(--scale));
+  font-weight: 700;
+  line-height: 1.55;
+  color: #2C483A;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.status-message strong { font-weight: 700; }
+
+.status[data-kind="unknown"] { color: #3B5261; }
+.status[data-kind="unknown"] .status-message { color: #344B5A; }
+.status[data-kind="off"] { color: var(--danger); }
+.status[data-kind="off"] .status-message { color: #6F3025; }
+.status[data-kind="pending"] .status-message { color: var(--warning); }
+
+.landscape {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: -3px;
+  position: relative;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.actions {
+  position: relative;
+  flex: 1;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 10px 23px 21px;
+}
+
+.action {
+  width: 100%;
+  min-height: 81px;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 21px;
+  align-items: center;
+  column-gap: 12px;
+  text-align: left;
+  padding: 15px 18px;
+  border-radius: 19px;
+  border: 2px solid #426A51;
+  background: #FFFDF6;
+  color: var(--pine);
+  box-shadow: 0 4px 0 #B2BEA9;
+  font-weight: 700;
+  font-size: calc(25px * var(--scale));
+  line-height: 1.45;
+  transition: transform 100ms, box-shadow 100ms, background 120ms;
+  position: relative;
+}
+
+.action:first-of-type {
+  background: var(--pine);
+  color: #FFFDF6;
+  border-color: var(--pine);
+  box-shadow: 0 5px 0 #163C2A;
+}
+
+.action:last-of-type {
+  color: #344A3B;
+  border-color: #AAB6A1;
+  box-shadow: 0 4px 0 #C9CEBD;
+}
+
+.action:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #9EAD96;
+}
+
+.action:first-of-type:active { box-shadow: 0 2px 0 #163C2A; }
+
+.action-icon {
+  width: 39px;
+  height: 39px;
+  justify-self: center;
+}
+
+.action-arrow {
+  width: 20px;
+  height: 25px;
+  justify-self: end;
+}
+
+.action-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.action-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  font-size: .72em;
+  background: #F8DB96;
+  color: #573600;
+  border-radius: 100px;
+  padding: .16em .48em;
+  margin-left: .3em;
+  white-space: nowrap;
+}
+
+.gesture-bar {
+  flex: 0 0 22px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--paper);
+}
+
+.gesture-bar::after {
+  content: "";
+  width: 110px;
+  height: 5px;
+  background: #37483E;
+  border-radius: 10px;
+}
+
+.notice {
+  margin: 14px 16px 0;
+  padding: 15px 15px 16px;
+  border-radius: 15px;
+  border: 2px solid currentColor;
+  color: var(--warning);
+  background: #FFF2C9;
+  position: relative;
+  z-index: 2;
+}
+
+.notice.arriving { animation: arrive 330ms cubic-bezier(.2,.8,.3,1); }
+
+@keyframes arrive {
+  from { transform: translateY(-12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.notice[data-tone="danger"] {
+  color: var(--danger);
+  background: #FFF0E9;
+}
+
+.notice[data-tone="family"] {
+  color: #354F3E;
+  background: #FFFDF4;
+}
+
+.notice-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.notice-icon { width: 30px; height: 30px; }
+
+.notice-title {
+  margin: 0;
+  font-size: calc(22px * var(--scale));
+  font-weight: 700;
+  line-height: 1.45;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice-close {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  border-radius: 50%;
+  margin-left: auto;
+}
+
+.notice-close svg { width: 22px; height: 22px; }
+
+.notice-body {
+  margin: 7px 0 0;
+  font-size: calc(18px * var(--scale));
+  font-weight: 700;
+  line-height: 1.65;
+  color: #392D1D;
+  overflow-wrap: anywhere;
+}
+
+.notice[data-tone="danger"] .notice-body { color: #56271E; }
+
+.phone.large .brand { font-size: 42px; }
+.phone.large .brand-mark { display: none; }
+.phone.large .app-header { padding: 17px 15px 0 18px; align-items: flex-start; }
+.phone.large .status { padding-inline: 8px; padding-top: 28px; }
+.phone.large .status-mark { width: 112px; height: 116px; }
+.phone.large .status h1 { letter-spacing: 0; }
+.phone.large .status-message { padding-inline: 8px; }
+.phone.large .actions { padding: 22px 16px 32px; gap: 23px; }
+.phone.large .action {
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 13px;
+  padding: 22px 13px;
+}
+.phone.large .action-arrow { display: none; }
+.phone.large .notice-heading { align-items: flex-start; }
+.phone.large .notice-icon { margin-top: 10px; }
+.phone.large .notice { margin-inline: 12px; }
+
+.preview-feedback {
+  min-height: 25px;
+  max-width: 100%;
+  margin-top: -10px;
+  font-size: 14px;
+  color: #405447;
+  line-height: 1.65;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1180px) and (min-height: 800px) {
+  .preview { padding-top: 30px; gap: 30px; }
+}
+
+@media (max-width: 850px) {
+  .preview { padding: 18px 16px 28px; gap: 22px; }
+  .controls { gap: 10px; }
+  .controls-title { display: none; }
+}
+
+@media (max-width: 470px) {
+  .preview { padding: 12px 10px 24px; gap: 17px; }
+  .controls { gap: 8px; }
+  .state-group { width: 100%; padding: 4px; gap: 3px; }
+  .state-option { padding: 0 9px; min-height: 39px; font-size: 12px; }
+  .scale-switch { min-height: 42px; }
+  .phone { height: min(824px, 92svh); min-height: 660px; padding: 7px; border-radius: 37px; }
+  .screen { border-radius: 30px; }
+  .actions { padding-inline: 18px; }
+  .action { padding-inline: 15px; column-gap: 10px; }
+  .app-header { padding-left: 19px; }
+}
+
+@media (max-width: 365px) {
+  .action { grid-template-columns: 34px minmax(0,1fr) 16px; padding-inline: 12px; gap: 8px; }
+  .action-icon { width: 33px; height: 33px; }
+  .action-arrow { width: 16px; }
+  .actions { padding-inline: 13px; }
+  .brand { font-size: calc(19px * var(--scale)); }
+  .phone.large .brand { font-size: 38px; }
+  .status h1 { font-size: calc(43px * var(--scale)); }
+  .status-message { font-size: calc(19px * var(--scale)); }
+  .phone.large .action { grid-template-columns: 1fr; text-align: center; }
+  .phone.large .action-icon { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <symbol id="icon-sliders" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/>
+        <circle cx="10" cy="6" r="2"/>
+        <circle cx="16" cy="12" r="2"/>
+        <circle cx="8" cy="18" r="2"/>
+      </g>
+    </symbol>
+    <symbol id="icon-alert" viewBox="0 0 32 32">
+      <g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13.9 5.2a2.4 2.4 0 0 1 4.2 0l11.1 19.1a2.4 2.4 0 0 1-2.1 3.6H4.9a2.4 2.4 0 0 1-2.1-3.6Z"/>
+        <path d="M16 12v7"/>
+        <circle cx="16" cy="23" r="1.3" fill="currentColor" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="icon-danger" viewBox="0 0 32 32">
+      <g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 3h12l7 7v12l-7 7H10l-7-7V10Z"/>
+        <path d="M16 9v9"/>
+        <circle cx="16" cy="23" r="1.4" fill="currentColor" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="icon-family" viewBox="0 0 44 44">
+      <g fill="none" stroke="currentColor" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="16" cy="13" r="6"/>
+        <path d="M4 35v-3.5c0-5.3 5.1-9.5 12-9.5 2.2 0 4.3.5 6.1 1.3M4 35h13"/>
+        <circle cx="31" cy="17" r="4.8"/>
+        <path d="M21 36v-2.4c0-4.8 4.2-8.1 10-8.1s10 3.3 10 8.1V36Z"/>
+      </g>
+    </symbol>
+    <symbol id="icon-contact" viewBox="0 0 44 44">
+      <g fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 5.5h24a5.5 5.5 0 0 1 5.5 5.5v17a5.5 5.5 0 0 1-5.5 5.5H20L10 40v-6.5A5.5 5.5 0 0 1 4.5 28V11A5.5 5.5 0 0 1 10 5.5Z"/>
+        <path d="M22 12v9"/>
+        <circle cx="22" cy="27" r="1.8" fill="currentColor" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="icon-record" viewBox="0 0 44 44">
+      <g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6" y="7.5" width="32" height="31" rx="5"/>
+        <path d="M14 4v7M30 4v7M6 16h32M13 23h5m5 0h8m-18 8h5m5 0h8"/>
+      </g>
+    </symbol>
+    <symbol id="icon-chevron" viewBox="0 0 20 26">
+      <path d="m5 4 9 9-9 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24">
+      <path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="brand-emblem" viewBox="0 0 32 36">
+      <path d="M16 1.5C20.5 5 25 6.4 30 7v10c0 8.4-5.7 14.5-14 18C7.7 31.5 2 25.4 2 17V7C7 6.4 11.5 5 16 1.5Z" fill="currentColor"/>
+      <g fill="none" stroke="#FAF6EC" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8.5 15.5 16 9l7.5 6.5M10.5 14v9h11v-9M16 23v-5"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<main class="preview">
+  <nav class="controls" aria-label="ホーム画面のプレビュー設定">
+    <div class="controls-title">
+      <svg aria-hidden="true"><use href="#icon-sliders"/></svg>
+      表示状態
+    </div>
+    <div class="state-group" role="group" aria-label="表示状態を切り替える">
+      <button class="state-option" data-state="safe" aria-pressed="true" aria-label="保護ON、0件、安心">保護ON・0件</button>
+      <button class="state-option" data-state="pending" aria-pressed="false" aria-label="保護ON、確認待ち3件">確認待ち 3件</button>
+      <button class="state-option" data-state="unknown" aria-pressed="false">確認中</button>
+      <button class="state-option" data-state="off" aria-pressed="false" aria-label="保護OFF、要確認">保護OFF</button>
+      <button class="state-option" data-state="warning" aria-pressed="false" aria-label="通知あり、注意">
+        <svg aria-hidden="true"><use href="#icon-alert"/></svg>注意通知
+      </button>
+      <button class="state-option" data-state="danger" aria-pressed="false" aria-label="通知あり、危険">
+        <svg aria-hidden="true"><use href="#icon-danger"/></svg>危険通知
+      </button>
+      <button class="state-option" data-state="family" aria-pressed="false">家族未登録</button>
+    </div>
+    <button class="scale-switch" id="scaleSwitch" role="switch" aria-checked="false" aria-label="文字サイズを200パーセントにする">
+      <span>文字サイズ 200%</span>
+      <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+    </button>
+  </nav>
+
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="screen">
+        <div class="system-bar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="camera"></span>
+          <svg class="system-icons" viewBox="0 0 61 17">
+            <g fill="currentColor">
+              <path d="M0 14h3v-3H0zm5 0h3V8H5zm5 0h3V5h-3zm5 0h3V2h-3z"/>
+              <path d="M21 5.4a12.8 12.8 0 0 1 17 0L29.5 15Z"/>
+              <rect x="42" y="3" width="16" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/>
+              <rect x="44" y="5" width="11" height="7" rx=".7"/>
+              <rect x="59.5" y="6" width="1.5" height="5" rx=".5"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="home" id="home" tabindex="0" role="region" aria-label="まもりガード ホーム">
+          <div class="home-content">
+            <svg class="paper-grain" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+              <filter id="washi">
+                <feTurbulence type="fractalNoise" baseFrequency=".75 .45" numOctaves="3" stitchTiles="stitch"/>
+                <feColorMatrix type="saturate" values="0"/>
+              </filter>
+              <rect width="100%" height="100%" filter="url(#washi)" opacity=".8"/>
+            </svg>
+
+            <section class="hero" aria-label="保護の状態">
+              <header class="app-header">
+                <div class="brand">
+                  <svg class="brand-mark" aria-hidden="true"><use href="#brand-emblem"/></svg>
+                  <span>まもりガード</span>
+                </div>
+                <button class="seal" id="seal" aria-label="詳細設定を開くには5秒間長押し" type="button">
+                  <svg class="seal-art" viewBox="0 0 48 48" aria-hidden="true">
+                    <g fill="none" stroke="currentColor" stroke-linecap="round">
+                      <circle cx="24" cy="24" r="20" stroke-width="1.5" stroke-dasharray="51 2 31 1 38 3"/>
+                      <circle cx="24" cy="24" r="16.8" stroke-width="1"/>
+                      <path d="M24 10v4m0 20v4M10 24h4m20 0h4M14.1 14.1l2.8 2.8m14.2 14.2 2.8 2.8m0-19.8-2.8 2.8M16.9 31.1l-2.8 2.8" stroke-width="2"/>
+                    </g>
+                    <circle cx="24" cy="24" r="7.4" fill="currentColor"/>
+                    <path d="M19 25.5q5-3 10 0" stroke="#F8E2C0" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+                  </svg>
+                  <svg class="press-ring" viewBox="0 0 50 50" aria-hidden="true">
+                    <circle cx="25" cy="25" r="23" fill="none" stroke="#893929" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </button>
+              </header>
+
+              <aside class="notice" id="notice" data-tone="warning" hidden aria-atomic="true">
+                <div class="notice-heading">
+                  <svg class="notice-icon" aria-hidden="true"><use id="noticeIcon" href="#icon-alert"/></svg>
+                  <h2 class="notice-title" id="noticeTitle"></h2>
+                  <button class="notice-close" id="noticeClose" aria-label="お知らせを閉じる">
+                    <svg aria-hidden="true"><use href="#icon-close"/></svg>
+                  </button>
+                </div>
+                <p class="notice-body" id="noticeBody"></p>
+              </aside>
+
+              <div class="status" id="status" data-kind="safe" role="status" aria-live="polite" aria-atomic="true">
+                <svg class="status-mark" viewBox="0 0 104 110" aria-hidden="true">
+                  <g id="shieldArtwork">
+                    <path d="M51.8 3.5C64.7 12 78.4 16.2 93.4 18.7v31.6c0 24.9-16.1 44.8-41.6 56.2C26.3 95.1 10.6 75.2 10.6 50.3V18.7C25.7 16.2 39.1 12 51.8 3.5Z" fill="#F8F6E8" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round"/>
+                    <path d="M52 11.5C63.6 18.2 75 22 86.3 24.5v25.8C86.3 71 73 87.9 52 98.6 31 87.9 17.7 71 17.7 50.3V24.5C29 22 40.4 18.2 52 11.5Z" fill="currentColor"/>
+                  </g>
+                  <g id="markSafe">
+                    <path d="m32.5 52 13.2 13.2L72 37.8" fill="none" stroke="#FFFDF5" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </g>
+                  <g id="markUnknown" style="display:none">
+                    <g fill="#FFFDF5">
+                      <circle cx="36" cy="53" r="4.6"/>
+                      <circle cx="52" cy="53" r="4.6"/>
+                      <circle cx="68" cy="53" r="4.6"/>
+                    </g>
+                  </g>
+                  <g id="markOff" style="display:none">
+                    <path d="M52 31v25" fill="none" stroke="#FFFDF5" stroke-width="8" stroke-linecap="round"/>
+                    <circle cx="52" cy="70" r="4.7" fill="#FFFDF5"/>
+                  </g>
+                </svg>
+                <h1 id="statusTitle">保護<span class="latin">ON</span></h1>
+                <p class="status-message" id="statusMessage">不審な連絡はありません</p>
+              </div>
+
+              <svg class="landscape" viewBox="0 0 396 151" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" preserveAspectRatio="xMidYMax meet">
+                <defs>
+                  <clipPath id="fieldClip">
+                    <path d="M0 94Q66 77 131 96T258 101Q327 82 396 89V151H0Z"/>
+                  </clipPath>
+                  <pattern id="fieldStitch" width="15" height="15" patternUnits="userSpaceOnUse" patternTransform="rotate(12)">
+                    <path d="M3 2v4m4-2L3 7" stroke="#456B3D" stroke-width="1.15" stroke-linecap="round" opacity=".22"/>
+                  </pattern>
+                  <g id="cedar">
+                    <path d="M0 0v34" stroke="#4A5C3E" stroke-width="2.2"/>
+                    <path d="M0-3C-3 3-4 7-7 11h3l-6 9h4l-6 8h24l-6-8h4l-6-9h3Z" fill="currentColor"/>
+                    <path d="M0 7v18m0-9-4-3m4 8 5-4" stroke="#F6F4DC" stroke-width="1" opacity=".35" stroke-linecap="round"/>
+                  </g>
+                  <g id="grass">
+                    <path d="M0 0q-1-6-5-8M0 0q0-7 2-11M0 0q3-5 6-6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                  </g>
+                  <g id="flower">
+                    <path d="M0 0v-12m0 7-4-3" stroke="#537842" stroke-width="1.5" stroke-linecap="round"/>
+                    <g fill="#FFF7DD">
+                      <circle cy="-14" r="2.4"/>
+                      <circle cx="-3" cy="-11.5" r="2.3"/>
+                      <circle cx="3" cy="-11.5" r="2.3"/>
+                      <circle cx="-1.9" cy="-8.7" r="2.1"/>
+                      <circle cx="1.9" cy="-8.7" r="2.1"/>
+                    </g>
+                    <circle cy="-11.5" r="1.8" fill="#D7A447"/>
+                  </g>
+                </defs>
+
+                <path d="M-16 24H67c5 0 5-5 0-5H53C50 9 40 8 34 12 29 2 12 3 10 15H-7Z" fill="#FBFBED" opacity=".92"/>
+                <path d="M318 25h90V9h-15c-4-9-16-10-22-2-7-6-20-3-22 7h-15c-8 0-10 3-10 6h-6c-4 0-4 5 0 5Z" fill="#F9FAED" opacity=".94"/>
+                <path d="M8 31h27m14 0h12m262 1h33m7 0h12" stroke="#F6FAF2" stroke-width="2.4" stroke-linecap="round"/>
+
+                <path d="M83 88c32-11 64-28 87-48l18-17c3-3 5-4 9-4h16c4 0 6 2 9 5l15 16c22 23 49 38 82 49Z" fill="#86B1C1"/>
+                <path d="M141 65q29-24 47-42c3-3 5-4 9-4h16c4 0 6 2 9 5l15 16q7 7 15 14l-20-6-3 10-12-9-5 15-10-20-11 12-4-10-17 11-1-8Z" fill="#F9F9EC"/>
+                <path d="M204 25q-3 10-12 18m21-16 10 14m-24 30 8-15m9 11 11 11m-47-15-16 13" stroke="#DAE9E4" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+                <path d="M-9 70Q38 35 84 63t76 15q31-15 63 1t68-1q50-37 114-17v66H-9Z" fill="#94B9A0"/>
+                <path d="M-9 80q34-19 73-6t71 15q39 2 72 4t76-11q66-24 122-5v49H-9Z" fill="#709C79"/>
+                <path d="M-5 82Q39 67 84 82t97 16q77-8 126-12t94 5v49H-5Z" fill="#AEC989"/>
+
+                <g color="#376D52">
+                  <use href="#cedar" transform="translate(20 51) scale(.92)"/>
+                  <use href="#cedar" transform="translate(37 43) scale(1.2)"/>
+                  <use href="#cedar" transform="translate(54 57) scale(.8)"/>
+                </g>
+                <g color="#4C815C">
+                  <use href="#cedar" transform="translate(337 56) scale(.9)"/>
+                  <use href="#cedar" transform="translate(357 42) scale(1.22)"/>
+                  <use href="#cedar" transform="translate(376 52) scale(1.03)"/>
+                  <use href="#cedar" transform="translate(391 61) scale(.8)"/>
+                </g>
+
+                <g transform="translate(77 49)">
+                  <path d="M-5 42h74" stroke="#577746" stroke-width="2.3" stroke-linecap="round"/>
+                  <path d="M5 21h49v21H5Z" fill="#F4E6C5"/>
+                  <path d="M54 21h13v21H54Z" fill="#DFC89F"/>
+                  <path d="M11 22v20m36-20v20M6 26h46" stroke="#936D47" stroke-width="1.7"/>
+                  <path d="M24 30h10v12H24Z" fill="#6E5740"/>
+                  <path d="M14 30h7v7h-7Zm23 0h7v7h-7Z" fill="#8FB8BC" stroke="#8C6B45" stroke-width="1.2"/>
+                  <path d="M58 28h5v7h-5Z" fill="#789F9D"/>
+                  <path d="M-2 24 12 7h41l15 17Z" fill="#954B36"/>
+                  <path d="M-2 24 12 7h30L29 24Z" fill="#B86243"/>
+                  <path d="M-3 24h72M12 7h41" stroke="#743F2F" stroke-width="2.3" stroke-linecap="round"/>
+                  <path d="M8 20h23m-18-6h23m11-3 8 10m-14-6 5 6m10-8 6 8" stroke="#E2A27D" stroke-width="1" opacity=".75"/>
+                  <path d="M49 6V0h6v11" fill="#996847"/>
+                </g>
+
+                <path d="M0 94Q66 77 131 96T258 101Q327 82 396 89V151H0Z" fill="#92B768"/>
+                <g clip-path="url(#fieldClip)">
+                  <path d="M-2 84q86 5 146 27t117 27H-2Z" fill="#7FA858"/>
+                  <path d="M244 103q99-2 162-16v55H204Z" fill="#A1BE68"/>
+                  <path d="M249 109q91-9 159-11m-142 18q81-7 131-9m-143 17q94-6 151-5" stroke="#E1D88B" stroke-width="2.6" opacity=".8"/>
+                  <path d="M-3 90q93 13 132 31m-139-19q67 8 98 23" stroke="#5E8B4D" stroke-width="1.7" opacity=".7"/>
+                  <path d="M117 88q29 9 68 12c18 1 32 6 21 11-10 4-39 7-53 16l-8 9 61 4c4-12 15-15 28-23 17-10 0-17-30-20-36-3-56-2-87-9Z" fill="#F0DFAF"/>
+                  <path d="M0 78h137v61H0Z" fill="url(#fieldStitch)"/>
+                </g>
+
+                <g color="#466F3C">
+                  <use href="#grass" transform="translate(9 111) scale(.9)"/>
+                  <use href="#grass" transform="translate(45 121) scale(.75)"/>
+                  <use href="#grass" transform="translate(72 108) scale(.8)"/>
+                  <use href="#grass" transform="translate(301 119) scale(.9)"/>
+                  <use href="#grass" transform="translate(355 109) scale(.9)"/>
+                  <use href="#grass" transform="translate(389 119)"/>
+                </g>
+                <use href="#flower" transform="translate(25 114) scale(.8)"/>
+                <use href="#flower" transform="translate(39 119) scale(.65)"/>
+                <use href="#flower" transform="translate(82 118) scale(.7)"/>
+                <use href="#flower" transform="translate(325 119) scale(.73)"/>
+                <use href="#flower" transform="translate(371 114) scale(.9)"/>
+
+                <path d="M-2 119c41 6 78 6 103 4s65 7 96 7c30 0 55-5 89-5s70 4 112-5v34H-2Z" fill="#FAF6EC"/>
+                <path d="M-2 124c41 5 73 4 103 3s69 8 96 7 52-5 89-5 71 3 112-5" stroke="#D7D9BB" stroke-width="1.15" stroke-dasharray="3 6" stroke-linecap="round"/>
+              </svg>
+            </section>
+
+            <section class="actions" aria-label="ホームの操作">
+              <button class="action" id="suspiciousAction" type="button">
+                <svg class="action-icon" aria-hidden="true"><use href="#icon-contact"/></svg>
+                <span class="action-label">不審な連絡<span class="action-count" id="actionCount" hidden></span></span>
+                <svg class="action-arrow" aria-hidden="true"><use href="#icon-chevron"/></svg>
+              </button>
+              <button class="action" id="familyAction" type="button">
+                <svg class="action-icon" aria-hidden="true"><use href="#icon-family"/></svg>
+                <span class="action-label">家族へ連絡</span>
+                <svg class="action-arrow" aria-hidden="true"><use href="#icon-chevron"/></svg>
+              </button>
+              <button class="action" id="recordAction" type="button">
+                <svg class="action-icon" aria-hidden="true"><use href="#icon-record"/></svg>
+                <span class="action-label">今日の記録</span>
+                <svg class="action-arrow" aria-hidden="true"><use href="#icon-chevron"/></svg>
+              </button>
+            </section>
+          </div>
+        </div>
+
+        <div class="gesture-bar" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
+  <div class="preview-feedback" id="feedback" role="status" aria-live="polite"></div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const byId = id => document.getElementById(id);
+  const phone = byId("phone");
+  const home = byId("home");
+  const status = byId("status");
+  const statusTitle = byId("statusTitle");
+  const statusMessage = byId("statusMessage");
+  const actionCount = byId("actionCount");
+  const notice = byId("notice");
+  const noticeTitle = byId("noticeTitle");
+  const noticeBody = byId("noticeBody");
+  const noticeIcon = byId("noticeIcon");
+  const noticeClose = byId("noticeClose");
+  const scaleSwitch = byId("scaleSwitch");
+  const seal = byId("seal");
+  const feedback = byId("feedback");
+  const stateButtons = [...document.querySelectorAll("[data-state]")];
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  const states = {
+    safe: {
+      kind: "safe",
+      title: "保護ON",
+      message: "不審な連絡はありません",
+      count: 0
+    },
+    pending: {
+      kind: "pending",
+      title: "保護ON",
+      message: "確認待ちの連絡が3件あります",
+      count: 3
+    },
+    unknown: {
+      kind: "unknown",
+      title: "確認中",
+      message: "保護の状態を確認しています",
+      count: null
+    },
+    off: {
+      kind: "off",
+      title: "保護OFF",
+      message: "保護が止まっています。設定を確認してください。",
+      count: null
+    },
+    warning: {
+      kind: "pending",
+      title: "保護ON",
+      message: "確認待ちの連絡が1件あります",
+      count: 1,
+      notice: {
+        tone: "warning",
+        icon: "#icon-alert",
+        title: "注意してください",
+        body: "不審なメッセージが届きました。リンクを開かず、家族に相談してください。"
+      }
+    },
+    danger: {
+      kind: "pending",
+      title: "保護ON",
+      message: "確認待ちの連絡が1件あります",
+      count: 1,
+      notice: {
+        tone: "danger",
+        icon: "#icon-danger",
+        title: "危険な連絡です",
+        body: "詐欺の疑いがあります。お金を送らず、暗証番号を教えないでください。"
+      }
+    },
+    family: {
+      kind: "safe",
+      title: "保護ON",
+      message: "不審な連絡はありません",
+      count: 0,
+      notice: {
+        tone: "family",
+        icon: "#icon-family",
+        title: "家族の連絡先が未登録です",
+        body: "ご家族と一緒に、詳細設定で電話番号を登録してください。"
+      }
+    }
+  };
+
+  let currentState = "safe";
+  let feedbackTimer;
+  let pressTimer;
+  let pressStarted = false;
+  let pressCompleted = false;
+  let pointerOrigin = null;
+
+  function showFeedback(message) {
+    clearTimeout(feedbackTimer);
+    feedback.textContent = message;
+    feedbackTimer = setTimeout(() => {
+      feedback.textContent = "";
+    }, 5000);
+  }
+
+  function resetScroll() {
+    home.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function setHeading(title) {
+    statusTitle.replaceChildren();
+    if (title === "確認中") {
+      statusTitle.textContent = title;
+      return;
+    }
+    statusTitle.append(document.createTextNode("保護"));
+    const latin = document.createElement("span");
+    latin.className = "latin";
+    latin.textContent = title.slice(2);
+    statusTitle.append(latin);
+  }
+
+  function showNotice(data) {
+    if (!data) {
+      notice.hidden = true;
+      notice.classList.remove("arriving");
+      notice.removeAttribute("role");
+      noticeTitle.textContent = "";
+      noticeBody.textContent = "";
+      return;
+    }
+
+    notice.classList.remove("arriving");
+    notice.dataset.tone = data.tone;
+    noticeIcon.setAttribute("href", data.icon);
+    notice.setAttribute("role", data.tone === "danger" ? "alert" : "status");
+    notice.hidden = false;
+    noticeTitle.textContent = data.title;
+    noticeBody.textContent = data.body;
+
+    if (!reducedMotion.matches) {
+      void notice.offsetWidth;
+      notice.classList.add("arriving");
+    }
+  }
+
+  function renderState(key) {
+    const state = states[key];
+    if (!state) return;
+
+    currentState = key;
+    cancelHold();
+    clearTimeout(feedbackTimer);
+    feedback.textContent = "";
+
+    stateButtons.forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.state === key));
+    });
+
+    status.dataset.kind = state.kind;
+    setHeading(state.title);
+    statusMessage.textContent = state.message;
+
+    byId("markSafe").style.display =
+      state.kind === "unknown" || state.kind === "off" ? "none" : "";
+    byId("markUnknown").style.display = state.kind === "unknown" ? "" : "none";
+    byId("markOff").style.display = state.kind === "off" ? "" : "none";
+
+    actionCount.hidden = !(state.count > 0);
+    actionCount.textContent = state.count > 0 ? `${state.count}件` : "";
+
+    showNotice(state.notice);
+    resetScroll();
+  }
+
+  stateButtons.forEach(button => {
+    button.addEventListener("click", () => renderState(button.dataset.state));
+  });
+
+  scaleSwitch.addEventListener("click", () => {
+    const enabled = !phone.classList.contains("large");
+    phone.classList.toggle("large", enabled);
+    scaleSwitch.setAttribute("aria-checked", String(enabled));
+    resetScroll();
+  });
+
+  noticeClose.addEventListener("click", () => {
+    showNotice(null);
+    status.setAttribute("tabindex", "-1");
+    status.focus({ preventScroll: true });
+    resetScroll();
+  });
+
+  function previewAction(name) {
+    showFeedback(`「${name}」を選択しました。ホーム画面のプレビューです。`);
+    phone.dispatchEvent(new CustomEvent("scamguard-action", {
+      bubbles: true,
+      detail: { action: name, state: currentState }
+    }));
+  }
+
+  byId("suspiciousAction").addEventListener("click", () => {
+    previewAction("不審な連絡");
+  });
+
+  byId("familyAction").addEventListener("click", () => {
+    if (currentState === "family") {
+      showNotice(states.family.notice);
+      resetScroll();
+      notice.setAttribute("tabindex", "-1");
+      notice.focus({ preventScroll: true });
+      return;
+    }
+    previewAction("家族へ連絡");
+  });
+
+  byId("recordAction").addEventListener("click", () => {
+    previewAction("今日の記録");
+  });
+
+  function beginHold() {
+    if (pressStarted) return;
+    pressStarted = true;
+    pressCompleted = false;
+    seal.classList.add("holding");
+    pressTimer = setTimeout(() => {
+      if (!pressStarted) return;
+      pressCompleted = true;
+      seal.classList.remove("holding");
+      previewAction("詳細設定");
+    }, 5000);
+  }
+
+  function cancelHold() {
+    clearTimeout(pressTimer);
+    pressStarted = false;
+    pointerOrigin = null;
+    seal.classList.remove("holding");
+  }
+
+  seal.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    pointerOrigin = { x: event.clientX, y: event.clientY };
+    if (seal.setPointerCapture) seal.setPointerCapture(event.pointerId);
+    beginHold();
+  });
+
+  seal.addEventListener("pointermove", event => {
+    if (!pointerOrigin || !pressStarted) return;
+    const distance = Math.hypot(
+      event.clientX - pointerOrigin.x,
+      event.clientY - pointerOrigin.y
+    );
+    if (distance > 18) cancelHold();
+  });
+
+  ["pointerup", "pointercancel", "lostpointercapture", "blur"].forEach(type => {
+    seal.addEventListener(type, cancelHold);
+  });
+
+  seal.addEventListener("contextmenu", event => event.preventDefault());
+
+  seal.addEventListener("keydown", event => {
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      if (!event.repeat) beginHold();
+    }
+    if (event.key === "Escape") cancelHold();
+  });
+
+  seal.addEventListener("keyup", event => {
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      cancelHold();
+    }
+  });
+
+  seal.addEventListener("click", event => {
+    event.preventDefault();
+    if (pressCompleted) pressCompleted = false;
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) cancelHold();
+  });
+
+  window.addEventListener("blur", cancelHold);
+  renderState("safe");
+})();
+</script>
+</body>
+</html>
