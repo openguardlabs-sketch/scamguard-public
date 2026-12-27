@@ -1,194 +1,172 @@
 package com.example.mvpv1.ui.home
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.*
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.unit.*
-import com.example.mvpv1.ui.theme.*
-import kotlin.math.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+import com.example.mvpv1.ui.theme.SkyCheckingBottom
+import com.example.mvpv1.ui.theme.SkyCheckingTop
+import com.example.mvpv1.ui.theme.SkyOffBottom
+import com.example.mvpv1.ui.theme.SkyOffTop
+import com.example.mvpv1.ui.theme.SkyProtectedBottom
+import com.example.mvpv1.ui.theme.SkyProtectedTop
 
-private val CloudOffsets = listOf(0.18f to 0.16f, 0.46f to 0.24f, 0.72f to 0.11f)
+internal const val SUN_CENTER_X = 0.86f
+internal const val SUN_CENTER_Y = 0.145f
 
+private val FujiBlue = Color(0xFF9EB4C4)
+private val FujiSnow = Color(0xFFFDFBF7)
+private val HillFar = Color(0xFFA7C68E)
+private val HillNear = Color(0xFF83B161)
+private val PineDark = Color(0xFF476D45)
+private val RoofBrown = Color(0xFF9A5A3E)
+private val WallCream = Color(0xFFF7F0E2)
+private val PathCream = Color(0xFFE7DFCB)
+private val CloudSoft = Color(0xCCFDFBF7)
+
+/** Calm Mount Fuji & mountain village storybook backdrop used behind HomeScreen. */
 @Composable
-internal fun StorybookBackdrop(isProtected: Boolean, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition()
-    val drift = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(28000, easing = LinearEasing))
-    ).value
+internal fun StorybookBackdrop(status: ProtectionVisualState, modifier: Modifier = Modifier) {
+    val skyTop by animateColorAsState(
+        when (status) {
+            ProtectionVisualState.ON -> SkyProtectedTop
+            ProtectionVisualState.OFF -> SkyOffTop
+            ProtectionVisualState.CHECKING -> SkyCheckingTop
+        },
+        tween(240),
+        label = "skyTop"
+    )
+    val skyBottom by animateColorAsState(
+        when (status) {
+            ProtectionVisualState.ON -> SkyProtectedBottom
+            ProtectionVisualState.OFF -> SkyOffBottom
+            ProtectionVisualState.CHECKING -> SkyCheckingBottom
+        },
+        tween(240),
+        label = "skyBottom"
+    )
     Canvas(modifier.fillMaxSize()) {
-        drawSkyAndSun(isProtected, drift)
-        drawSunlitHill()
+        val w = size.width
+        val h = size.height
+        val horizon = h * 0.62f
+
+        drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom)), size = Size(w, horizon))
+        drawCloud(Offset(w * 0.14f, horizon * 0.72f), w * 0.18f)
+        drawCloud(Offset(w * 0.88f, horizon * 0.68f), w * 0.20f)
+        drawFuji(w, horizon)
+        drawHillsAndPath(w, h, horizon)
+        drawPineCluster(w * 0.08f, horizon * 0.96f, w * 0.06f)
+        drawPineCluster(w * 0.86f, horizon * 0.95f, w * 0.065f)
+        drawHouse(w * 0.24f, horizon * 0.95f, w * 0.11f)
     }
 }
 
-internal fun DrawScope.drawSkyAndSun(isProtected: Boolean, drift: Float) {
-    val w = size.width
-    val h = size.height
-    val top = if (isProtected) SkyProtectedTop else SkyOffTop
-    val bottom = if (isProtected) SkyProtectedBottom else SkyOffBottom
-    drawRect(
-        brush = Brush.verticalGradient(listOf(top, bottom)),
-        size = androidx.compose.ui.geometry.Size(w, h * 0.54f)
-    )
-    val sun = Offset(w * 0.87f, h * 0.135f)
-    val halo = w * 0.34f
-    drawCircle(
-        brush = Brush.radialGradient(
-            listOf(SunHaloMid, SunHaloOuter, Color.Transparent),
-            center = sun,
-            radius = halo
-        ),
-        radius = halo,
-        center = sun
-    )
-    drawCircle(SunCore, radius = w * 0.055f, center = sun)
-    CloudOffsets.forEachIndexed { index, cloud ->
-        val shift = ((drift + index * 0.33f) % 1f) * w * 0.12f
-        drawSoftCloud(
-            Offset(w * cloud.first + shift, h * cloud.second),
-            w * (0.16f + index * 0.03f)
-        )
-    }
+private fun DrawScope.drawCloud(center: Offset, width: Float) {
+    val ch = width * 0.34f
+    drawCircle(CloudSoft, width * 0.22f, Offset(center.x - width * 0.2f, center.y))
+    drawCircle(CloudSoft, width * 0.26f, Offset(center.x, center.y - ch * 0.2f))
+    drawCircle(CloudSoft, width * 0.2f, Offset(center.x + width * 0.22f, center.y + ch * 0.05f))
 }
 
-internal fun DrawScope.drawSoftCloud(center: Offset, width: Float) {
-    val height = width * 0.34f
-    translate(left = center.x - width * 0.5f, top = center.y - height * 0.5f) {
-        listOf(0.28f to 0.62f, 0.55f to 0.42f, 0.78f to 0.66f).forEach { lobe ->
-            drawCircle(
-                color = CloudFaint,
-                radius = width * 0.26f,
-                center = Offset(width * lobe.first, height * lobe.second)
-            )
-        }
-        drawRoundRect(
-            color = CloudFaint,
-            topLeft = Offset(width * 0.16f, height * 0.5f),
-            size = androidx.compose.ui.geometry.Size(width * 0.7f, height * 0.5f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(height * 0.25f)
-        )
-    }
-}
-
-internal fun DrawScope.drawSunlitHill() {
-    val w = size.width
-    val h = size.height
-    val hillY = h * 0.45f
-    val sag = 28.dp.toPx()
-    val hill = Path().apply {
-        moveTo(0f, hillY)
-        quadraticTo(w * 0.5f, hillY + sag, w, hillY)
-        lineTo(w, h)
-        lineTo(0f, h)
+private fun DrawScope.drawFuji(w: Float, horizon: Float) {
+    val peakX = w * 0.52f
+    val peakY = horizon * 0.76f
+    val base = Path().apply {
+        moveTo(w * 0.16f, horizon)
+        quadraticTo(w * 0.38f, horizon * 0.88f, peakX - w * 0.04f, peakY)
+        lineTo(peakX + w * 0.04f, peakY)
+        quadraticTo(w * 0.66f, horizon * 0.88f, w * 0.88f, horizon)
         close()
     }
-    drawPath(
-        path = hill,
-        brush = Brush.verticalGradient(listOf(HillTop, HillMid, HillBottom), hillY, h)
-    )
-    val tufts = listOf(0.06f, 0.24f, 0.76f, 0.94f)
-    tufts.forEach { x ->
-        val y = hillY + sag * (1f - (2f * x - 1f) * (2f * x - 1f))
-        drawGrassTuft(Offset(w * x, y), scale = 1f, color = GrassCrest)
+    drawPath(base, FujiBlue)
+    val snow = Path().apply {
+        moveTo(peakX - w * 0.04f, peakY)
+        lineTo(peakX + w * 0.04f, peakY)
+        lineTo(peakX + w * 0.12f, horizon * 0.86f)
+        lineTo(peakX + w * 0.05f, horizon * 0.83f)
+        lineTo(peakX, horizon * 0.87f)
+        lineTo(peakX - w * 0.06f, horizon * 0.83f)
+        lineTo(peakX - w * 0.12f, horizon * 0.86f)
+        close()
     }
-    listOf(0.1f to 0.9f, 0.88f to 0.86f, 0.5f to 0.97f).forEach { flower ->
-        drawWildflower(Offset(w * flower.first, h * flower.second))
+    drawPath(snow, FujiSnow)
+}
+
+private fun DrawScope.drawHillsAndPath(w: Float, h: Float, horizon: Float) {
+    val far = Path().apply {
+        moveTo(0f, horizon)
+        quadraticTo(w * 0.3f, horizon * 0.90f, w * 0.62f, horizon * 0.97f)
+        quadraticTo(w * 0.84f, horizon * 0.91f, w, horizon * 0.96f)
+        lineTo(w, h); lineTo(0f, h); close()
+    }
+    drawPath(far, HillFar)
+    val near = Path().apply {
+        moveTo(0f, horizon * 0.98f)
+        quadraticTo(w * 0.45f, horizon * 0.94f, w, horizon * 1.01f)
+        lineTo(w, h); lineTo(0f, h); close()
+    }
+    drawPath(near, HillNear)
+    val path = Path().apply {
+        moveTo(w * 0.47f, horizon * 0.97f)
+        quadraticTo(w * 0.42f, horizon * 1.06f, w * 0.35f, h * 0.68f)
+        lineTo(w * 0.54f, h * 0.68f)
+        quadraticTo(w * 0.50f, horizon * 1.05f, w * 0.51f, horizon * 0.97f)
+        close()
+    }
+    drawPath(path, PathCream)
+    drawRect(Color(0xFFFAF6EC), topLeft = Offset(0f, h * 0.66f), size = Size(w, h * 0.34f))
+}
+
+private fun DrawScope.drawPineCluster(x: Float, baseY: Float, size: Float) {
+    listOf(-0.6f to 0.78f, 0f to 1f, 0.55f to 0.82f).forEach { (dx, s) ->
+        val cx = x + dx * size
+        val h = size * 1.4f * s
+        val tree = Path().apply {
+            moveTo(cx, baseY - h)
+            lineTo(cx - size * 0.38f * s, baseY)
+            lineTo(cx + size * 0.38f * s, baseY)
+            close()
+        }
+        drawPath(tree, PineDark)
     }
 }
 
-internal fun DrawScope.drawWildflower(base: Offset) {
-    val r = size.width * 0.006f
-    drawLine(GrassSign, base, Offset(base.x, base.y - r * 4f), strokeWidth = r * 0.6f)
-    repeat(5) { petal ->
-        val angle = petal * (360f / 5f)
-        drawCircle(
-            color = SunCore,
-            radius = r,
-            center = Offset(base.x + r * 1.6f * cos(angle), base.y - r * 4f + r * 1.6f * sin(angle))
-        )
+private fun DrawScope.drawHouse(x: Float, baseY: Float, w: Float) {
+    val bodyH = w * 0.56f
+    drawRect(WallCream, Offset(x, baseY - bodyH), Size(w, bodyH))
+    val roof = Path().apply {
+        moveTo(x - w * 0.14f, baseY - bodyH)
+        lineTo(x + w * 0.5f, baseY - bodyH - w * 0.38f)
+        lineTo(x + w * 1.14f, baseY - bodyH)
+        close()
     }
+    drawPath(roof, RoofBrown)
+    drawRect(RoofBrown, Offset(x + w * 0.42f, baseY - bodyH * 0.58f), Size(w * 0.22f, bodyH * 0.58f))
+    drawLine(Color(0xFF7D9B4E), Offset(x - 10f, baseY + 2f), Offset(x + w + 10f, baseY + 2f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+    drawRect(Color(0xFF9EB4C4), Offset(x + w * 0.14f, baseY - bodyH * 0.55f), Size(w * 0.18f, w * 0.18f), style = Stroke(1.2.dp.toPx()))
 }
 
-internal fun DrawScope.drawGrassTuft(base: Offset, scale: Float = 1f, color: Color = GrassForeground) {
-    val h = 12.dp.toPx() * scale
+internal fun DrawScope.drawGrassTuft(base: Offset, scale: Float = 1f, color: Color = Color(0xFF5F8A3A)) {
+    val h = 11.dp.toPx() * scale
     val spread = h * 0.45f
-    val blades = listOf(-spread to -h, 0f to -h * 1.25f, spread to -h * 0.85f)
-    blades.forEach { blade ->
-        val path = Path().apply {
+    val stroke = 2.dp.toPx() * scale
+    listOf(-spread to -h, 0f to -h * 1.25f, spread to -h * 0.85f).forEach { blade ->
+        val p = Path().apply {
             moveTo(base.x, base.y)
             quadraticTo(base.x + blade.first * 0.4f, base.y + blade.second * 0.6f, base.x + blade.first, base.y + blade.second)
         }
-        drawPath(path, color, style = Stroke(width = 2.dp.toPx() * scale, cap = StrokeCap.Round))
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun SunHitTarget(onLongPress: () -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .size(56.dp)
-            .semantics { this.contentDescription = contentDescription }
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-                onLongClick = onLongPress
-            )
-    )
-}
-
-@Composable
-internal fun DogGroundShadow(width: Dp = 132.dp, height: Dp = 24.dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(width, height)) {
-        val center = Offset(size.width * 0.5f, size.height * 0.5f)
-        scale(scaleX = 1f, scaleY = size.height / size.width, pivot = center) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(DogShadowCore, DogShadowMid, Color.Transparent),
-                    center = center,
-                    radius = size.width * 0.5f
-                ),
-                radius = size.width * 0.5f,
-                center = center
-            )
-        }
-    }
-}
-
-@Composable
-internal fun ShieldCheckIcon(modifier: Modifier = Modifier, shieldColor: Color = ShieldGreen) {
-    Canvas(modifier.size(24.dp)) {
-        val w = size.width
-        val h = size.height
-        val shield = Path().apply {
-            moveTo(w * 0.5f, h * 0.06f)
-            lineTo(w * 0.9f, h * 0.2f)
-            lineTo(w * 0.9f, h * 0.55f)
-            quadraticTo(w * 0.88f, h * 0.82f, w * 0.5f, h * 0.96f)
-            quadraticTo(w * 0.12f, h * 0.82f, w * 0.1f, h * 0.55f)
-            lineTo(w * 0.1f, h * 0.2f)
-            close()
-        }
-        drawPath(shield, shieldColor)
-        val check = Path().apply {
-            moveTo(w * 0.32f, h * 0.5f)
-            lineTo(w * 0.45f, h * 0.65f)
-            lineTo(w * 0.7f, h * 0.34f)
-        }
-        drawPath(
-            check,
-            Color.White,
-            style = Stroke(width = w * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
+        drawPath(p, color, style = Stroke(stroke, cap = StrokeCap.Round))
     }
 }

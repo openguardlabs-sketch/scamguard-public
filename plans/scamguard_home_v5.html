@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#CFE7F5">
+<title>まもりガード — ホーム画面プレビュー v5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #FAF6EC;
+  --sky: #CFE7F5;
+  --sage: #7FA858;
+  --ink: #23211C;
+  --danger: #893929;
+  --warning: #704600;
+  --pine: #255940;
+  --type: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #E5E9E2;
+  color: var(--ink);
+  font-family: var(--type);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 3px solid #165B9C;
+  outline-offset: 4px;
+}
+
+button:disabled { cursor: default; }
+[hidden] { display: none !important; }
+svg { display: block; flex-shrink: 0; }
+
+.symbols {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 26px 24px 40px;
+}
+
+.controls {
+  width: min(100%, 1100px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  color: #34463A;
+}
+
+.controls-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.controls-title svg { width: 18px; height: 18px; }
+
+.state-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid #C4CDC2;
+  border-radius: 13px;
+  background: #F4F6F1;
+}
+
+.state-option,
+.scale-switch {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 120ms ease-out;
+}
+
+@media (hover: hover) {
+  .state-option:hover,
+  .scale-switch:hover { background: #E0E8DD; }
+}
+
+.state-option:active,
+.scale-switch:active { transform: scale(.97); }
+
+.state-option[aria-pressed="true"] {
+  background: var(--pine);
+  color: white;
+  box-shadow: 0 2px 3px #1F392822;
+}
+
+.state-option[data-state="warning"] { color: var(--warning); }
+.state-option[data-state="danger"] { color: var(--danger); }
+.state-option[data-state="warning"][aria-pressed="true"] { background: var(--warning); color: white; }
+.state-option[data-state="danger"][aria-pressed="true"] { background: var(--danger); color: white; }
+.state-option svg { width: 16px; height: 16px; }
+
+.scale-switch {
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1px solid #C4CDC2;
+  background: #F4F6F1;
+  border-radius: 13px;
+}
+
+.switch-track {
+  display: flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 20px;
+  background: #829584;
+}
+
+.switch-knob {
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px #0002;
+  transition: transform 180ms cubic-bezier(.2,.8,.3,1);
+}
+
+.scale-switch[aria-checked="true"] .switch-track { background: var(--pine); }
+.scale-switch[aria-checked="true"] .switch-knob { transform: translateX(14px); }
+
+.stage {
+  position: relative;
+  width: min(100%, 416px);
+  min-width: 0;
+}
+
+.phone {
+  --scale: 1;
+  width: 100%;
+  min-height: 824px;
+  padding: 9px;
+  border: 1px solid #161F19;
+  border-radius: 43px;
+  background: #29332D;
+  box-shadow:
+    inset 0 0 0 2px #465148,
+    inset 0 0 0 4px #222B25,
+    0 28px 48px -24px #253E354D,
+    0 8px 16px -8px #24332933;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone::before,
+.phone::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  width: 4px;
+  border-radius: 0 3px 3px 0;
+  background: #36433A;
+  z-index: -1;
+}
+
+.phone::before { top: 164px; height: 76px; }
+.phone::after { top: 260px; height: 38px; }
+
+.phone.large { --scale: 2; }
+
+.screen {
+  flex: 1 0 auto;
+  min-width: 0;
+  border-radius: 34px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  position: relative;
+  container-type: inline-size;
+  container-name: handset;
+}
+
+.system-bar {
+  height: 32px;
+  flex: 0 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 24px 0;
+  font-family: Arial, sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  color: #283C34;
+  background: var(--sky);
+  position: relative;
+  z-index: 3;
+}
+
+.camera {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 12px;
+  background: #202B26;
+  box-shadow: inset 0 0 0 3px #19201D;
+  border-radius: 50%;
+}
+
+.system-icons { width: 61px; height: 17px; }
+
+.home {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  position: relative;
+}
+
+.home-content {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+}
+
+.paper-grain {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  opacity: .105;
+}
+
+.hero {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--sky);
+  isolation: isolate;
+  min-width: 0;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px 0 23px;
+  min-height: 65px;
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #244B39;
+  font-weight: 700;
+  font-size: calc(21px * var(--scale));
+  line-height: 1.35;
+  letter-spacing: .025em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.brand-mark { width: 29px; height: 32px; }
+
+.seal {
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 51px;
+  height: 51px;
+  flex: 0 0 51px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.seal-art {
+  width: 42px;
+  height: 42px;
+  color: #A6543A;
+  transform: rotate(8deg);
+  transition: transform 160ms ease-out;
+}
+
+.seal.holding .seal-art { transform: rotate(8deg) scale(.9); }
+
+.press-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.seal.holding .press-ring {
+  opacity: 1;
+  animation: press-progress 5s linear forwards;
+}
+
+@keyframes press-progress {
+  from { transform: rotate(-90deg); opacity: .45; }
+  to { transform: rotate(270deg); opacity: 1; }
+}
+
+/* All panels share one grid cell. Every panel contributes its
+   intrinsic size, so changing state never changes the hero geometry. */
+.hero-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  align-items: center;
+  min-height: 247px;
+  padding: 9px 14px 5px;
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  min-width: 0;
+  overflow-anchor: none;
+}
+
+.hero-panel {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.hero-panel.is-active {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+  visibility: visible;
+  z-index: 2;
+}
+
+.hero-slot.ready .hero-panel.is-active {
+  animation: bubble-arrive 220ms cubic-bezier(.2,.75,.25,1) both;
+}
+
+@keyframes bubble-arrive {
+  from { opacity: 0; transform: translate3d(0, 5px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--pine);
+  padding: 5px 0 7px;
+}
+
+.status-mark {
+  width: 100px;
+  height: 104px;
+  margin-bottom: 10px;
+  overflow: visible;
+}
+
+.status h1 {
+  margin: 0;
+  font-size: calc(47px * var(--scale));
+  line-height: 1.24;
+  font-weight: 700;
+  letter-spacing: .015em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.status h1 .latin {
+  white-space: nowrap;
+  letter-spacing: -.025em;
+}
+
+.status-message {
+  margin: 10px 0 0;
+  font-size: calc(20px * var(--scale));
+  font-weight: 700;
+  line-height: 1.5;
+  color: #2C483A;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.status[data-kind="unknown"] { color: #3B5261; }
+.status[data-kind="unknown"] .status-message { color: #344B5A; }
+.status[data-kind="off"] { color: var(--danger); }
+.status[data-kind="off"] .status-message { color: #6F3025; }
+.status[data-kind="pending"] .status-message { color: var(--warning); }
+
+.status:focus,
+.notice:focus { outline: none; }
+
+.status:focus-visible,
+.notice:focus-visible {
+  outline: 3px solid #165B9C;
+  outline-offset: 3px;
+  border-radius: 20px;
+}
+
+.notice {
+  --bubble-ink: #704600;
+  --bubble-paper: #FFF2C9;
+  --bubble-shadow: #DBBD76;
+  padding: 17px 16px 15px;
+  border-radius: 23px;
+  border: 2px solid var(--bubble-ink);
+  color: var(--bubble-ink);
+  background: var(--bubble-paper);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  box-shadow: 0 4px 0 var(--bubble-shadow);
+}
+
+.notice::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  position: absolute;
+  bottom: -10px;
+  left: calc(50% - 9px);
+  background: var(--bubble-paper);
+  border-right: 2px solid var(--bubble-ink);
+  border-bottom: 2px solid var(--bubble-ink);
+  transform: rotate(45deg);
+  border-radius: 0 0 4px 0;
+  pointer-events: none;
+}
+
+.notice[data-tone="danger"] {
+  --bubble-ink: #893929;
+  --bubble-paper: #FFF0E9;
+  --bubble-shadow: #D7A092;
+}
+
+.notice[data-tone="family"] {
+  --bubble-ink: #28553F;
+  --bubble-paper: #FFFDF4;
+  --bubble-shadow: #A8BCA1;
+}
+
+.notice-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  max-width: 100%;
+}
+
+.notice-icon { width: 33px; height: 33px; }
+
+.notice-title {
+  margin: 0;
+  font-size: calc(27px * var(--scale));
+  font-weight: 700;
+  line-height: 1.3;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice-body {
+  margin: 0;
+  font-size: calc(20px * var(--scale));
+  font-weight: 700;
+  line-height: 1.5;
+  color: #392D1D;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.notice-body span { display: block; }
+.notice[data-tone="danger"] .notice-body { color: #642B20; }
+.notice[data-tone="family"] .notice-body { color: #2C483A; }
+
+.notice-close {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  min-width: 128px;
+  max-width: 100%;
+  padding: 6px 20px;
+  border: 2px solid currentColor;
+  background: #FFFDF8;
+  color: var(--bubble-ink);
+  border-radius: 40px;
+  font-size: calc(18px * var(--scale));
+  font-weight: 700;
+  line-height: 1.25;
+  transition: transform 110ms ease-out;
+  z-index: 1;
+}
+
+.notice-close svg { width: 19px; height: 19px; }
+.notice-close:active { transform: scale(.96); }
+
+.landscape {
+  display: block;
+  width: 100%;
+  height: auto;
+  flex: 0 0 auto;
+  margin-top: 0;
+  position: relative;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.actions {
+  position: relative;
+  flex: 1 0 auto;
+  min-width: 0;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 10px 23px 21px;
+}
+
+.action {
+  width: 100%;
+  min-width: 0;
+  min-height: 81px;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 21px;
+  align-items: center;
+  column-gap: 12px;
+  text-align: left;
+  padding: 15px 18px;
+  border-radius: 19px;
+  border: 2px solid #426A51;
+  background: #FFFDF6;
+  color: var(--pine);
+  box-shadow: 0 4px 0 #B2BEA9;
+  font-weight: 700;
+  font-size: calc(25px * var(--scale));
+  line-height: 1.4;
+  transition: transform 110ms cubic-bezier(.2,.8,.3,1);
+  position: relative;
+}
+
+.action:first-of-type {
+  background: var(--pine);
+  color: #FFFDF6;
+  border-color: var(--pine);
+  box-shadow: 0 5px 0 #163C2A;
+}
+
+.action:last-of-type {
+  color: #344A3B;
+  border-color: #AAB6A1;
+  box-shadow: 0 4px 0 #C9CEBD;
+}
+
+.action:active { transform: translate3d(0, 3px, 0); }
+
+.action-icon {
+  width: 39px;
+  height: 39px;
+  justify-self: center;
+}
+
+.action-arrow {
+  width: 20px;
+  height: 25px;
+  justify-self: end;
+}
+
+.action-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.action-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  font-size: .72em;
+  line-height: 1.2;
+  background: #F8DB96;
+  color: #573600;
+  border-radius: 100px;
+  padding: .16em .48em;
+  margin-left: .3em;
+  white-space: nowrap;
+}
+
+.action-leading {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
+.action-leading > * { grid-area: 1 / 1; }
+
+.action-leading .action-count {
+  display: none;
+  margin: 0;
+}
+
+.gesture-bar {
+  flex: 0 0 22px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--paper);
+}
+
+.gesture-bar::after {
+  content: "";
+  width: 110px;
+  height: 5px;
+  background: #37483E;
+  border-radius: 10px;
+}
+
+.preview-feedback {
+  min-height: 25px;
+  max-width: 100%;
+  margin-top: -10px;
+  font-size: 14px;
+  color: #405447;
+  line-height: 1.65;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+
+@media (min-width: 1180px) and (min-height: 800px) {
+  .preview { padding-top: 30px; gap: 30px; }
+}
+
+@media (max-width: 850px) {
+  .preview { padding: 18px 16px 28px; gap: 22px; }
+  .controls { gap: 10px; }
+  .controls-title { display: none; }
+}
+
+@media (max-width: 470px) {
+  .preview { padding: 12px 10px 24px; gap: 17px; }
+  .controls { gap: 8px; }
+  .state-group { width: 100%; padding: 4px; gap: 3px; }
+  .state-option { padding: 0 9px; min-height: 48px; font-size: 12px; }
+  .scale-switch { min-height: 48px; }
+  .phone {
+    min-height: min(824px, 92vh);
+    min-height: min(824px, 92svh);
+    padding: 7px;
+    border-radius: 37px;
+  }
+  .screen { border-radius: 30px; }
+  .actions { padding-inline: 18px; }
+  .action { padding-inline: 15px; column-gap: 10px; }
+  .app-header { padding-left: 19px; }
+}
+
+@media (max-width: 365px) {
+  .preview { padding-inline: 6px; }
+  .action { grid-template-columns: 34px minmax(0,1fr) 16px; padding-inline: 12px; gap: 8px; }
+  .action-icon { width: 33px; height: 33px; }
+  .action-arrow { width: 16px; }
+  .actions { padding-inline: 13px; }
+  .brand { font-size: calc(19px * var(--scale)); }
+  .status h1 { font-size: calc(43px * var(--scale)); }
+  .status-message { font-size: calc(19px * var(--scale)); }
+}
+
+.stage { max-width: 390px; }
+.status h1, .notice-title, .brand span { white-space: nowrap; }
+.status-mark { flex: none; }
+.hero-slot { padding-block: 12px 18px; }
+.status-message span { display: inline-block; }
+@container handset (max-width: 350px) {
+  .action { grid-template-columns: 34px minmax(0,1fr) 16px; gap: 8px; padding-inline: 10px; }
+  .actions { padding-inline: 12px; }
+  .action-count { margin-left: .2em; padding-inline: .36em; }
+}
+
+/* Keep the shield and heading on independent centered rows, compact at 200%. */
+.phone.large .app-header { padding: 8px 12px 0; gap: 6px; }
+.phone.large .brand { letter-spacing: 0; font-size: min(28px, 7.6cqi); }
+.phone.large .brand-mark { display: inline-flex; }
+.phone.large .hero-slot { padding: 8px 10px 10px; }
+.phone.large .status-mark { width: 62px; height: 66px; margin-bottom: 6px; }
+.phone.large .status h1 { font-size: min(56px, 15.5cqi); letter-spacing: 0; line-height: 1.08; }
+.phone.large .status-message { line-height: 1.25; margin-top: 8px; font-size: min(28px, 7.4cqi); }
+.phone.large .status-message span { display: inline; }
+.phone.large .notice { padding: 12px 10px; gap: 8px; }
+.phone.large .notice-heading { gap: 6px; }
+.phone.large .notice-icon { width: 30px; height: 30px; }
+.phone.large .notice-title { font-size: min(36px, 9.8cqi); }
+.phone.large .notice-body { line-height: 1.25; font-size: min(26px, 7.2cqi); }
+.phone.large .notice-close { padding: 6px 18px; gap: 6px; min-height: 48px; font-size: min(24px, 6.6cqi); }
+.phone.large .notice-close svg { width: 22px; height: 22px; }
+
+/* Keep buttons as clean single horizontal rows (icon + label) at 200%. */
+.phone.large .actions { padding: 10px 14px 14px; gap: 10px; }
+.phone.large .action {
+  grid-template-columns: auto minmax(0,1fr);
+  grid-template-rows: auto;
+  justify-items: center;
+  min-height: 62px;
+  padding: 8px 14px;
+  column-gap: 10px;
+  font-size: min(32px, 8.6cqi);
+  text-align: center;
+  line-height: 1.2;
+}
+.phone.large .action-icon { width: 32px; height: 32px; }
+.phone.large .action-arrow, .phone.large .action-label .action-count { display: none; }
+.phone.large .action-leading { display: flex; align-items: center; gap: 8px; }
+.phone.large .action-leading .action-count { display: inline-flex; font-size: min(22px, 5.8cqi); padding: 2px 8px; }
+
+@container handset (max-width: 326px) {
+  .phone.large .notice-heading { flex-direction: column; }
+  .phone.large .notice-body { font-size: 10.6cqi; }
+  .phone.large .status-message { font-size: 12cqi; }
+  .phone.large .brand { font-size: 11.5cqi; }
+  .phone.large .action { font-size: 16cqi; }
+  .action { font-size: min(25px, 7.5cqi); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .hero-panel { transform: none; }
+  .action:active,
+  .notice-close:active,
+  .state-option:active,
+  .scale-switch:active { transform: none; }
+  .seal.holding .seal-art { transform: rotate(8deg); }
+  .seal.holding .press-ring { opacity: 1; }
+}
+
+@media (forced-colors: active) {
+  .action,
+  .notice,
+  .notice-close,
+  .state-option,
+  .scale-switch { border: 2px solid ButtonText; }
+  .state-option[aria-pressed="true"] { outline: 2px solid Highlight; }
+  .paper-grain { display: none; }
+}
+</style>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <symbol id="icon-sliders" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/>
+        <circle cx="10" cy="6" r="2"/>
+        <circle cx="16" cy="12" r="2"/>
+        <circle cx="8" cy="18" r="2"/>
+      </g>
+    </symbol>
+    <symbol id="icon-alert" viewBox="0 0 32 32">
+      <g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13.9 5.2a2.4 2.4 0 0 1 4.2 0l11.1 19.1a2.4 2.4 0 0 1-2.1 3.6H4.9a2.4 2.4 0 0 1-2.1-3.6Z"/>
+        <path d="M16 12v7"/>
+        <circle cx="16" cy="23" r="1.3" fill="currentColor" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="icon-danger" viewBox="0 0 32 32">
+      <g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 3h12l7 7v12l-7 7H10l-7-7V10Z"/>
+        <path d="M16 9v9"/>
+        <circle cx="16" cy="23" r="1.4" fill="currentColor" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="icon-family" viewBox="0 0 44 44">
+      <g fill="none" stroke="currentColor" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="16" cy="13" r="6"/>
+        <path d="M4 35v-3.5c0-5.3 5.1-9.5 12-9.5 2.2 0 4.3.5 6.1 1.3M4 35h13"/>
+        <circle cx="31" cy="17" r="4.8"/>
+        <path d="M21 36v-2.4c0-4.8 4.2-8.1 10-8.1s10 3.3 10 8.1V36Z"/>
+      </g>
+    </symbol>
+    <symbol id="icon-contact" viewBox="0 0 44 44">
+      <g fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 5.5h24a5.5 5.5 0 0 1 5.5 5.5v17a5.5 5.5 0 0 1-5.5 5.5H20L10 40v-6.5A5.5 5.5 0 0 1 4.5 28V11A5.5 5.5 0 0 1 10 5.5Z"/>
+        <path d="M22 12v9"/>
+        <circle cx="22" cy="27" r="1.8" fill="currentColor" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="icon-record" viewBox="0 0 44 44">
+      <g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6" y="7.5" width="32" height="31" rx="5"/>
+        <path d="M14 4v7M30 4v7M6 16h32M13 23h5m5 0h8m-18 8h5m5 0h8"/>
+      </g>
+    </symbol>
+    <symbol id="icon-chevron" viewBox="0 0 20 26">
+      <path d="m5 4 9 9-9 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24">
+      <path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="brand-emblem" viewBox="0 0 32 36">
+      <path d="M16 1.5C20.5 5 25 6.4 30 7v10c0 8.4-5.7 14.5-14 18C7.7 31.5 2 25.4 2 17V7C7 6.4 11.5 5 16 1.5Z" fill="currentColor"/>
+      <g fill="none" stroke="#FAF6EC" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8.5 15.5 16 9l7.5 6.5M10.5 14v9h11v-9M16 23v-5"/>
+      </g>
+    </symbol>
+    <g id="shieldArtwork">
+      <path d="M51.8 3.5C64.7 12 78.4 16.2 93.4 18.7v31.6c0 24.9-16.1 44.8-41.6 56.2C26.3 95.1 10.6 75.2 10.6 50.3V18.7C25.7 16.2 39.1 12 51.8 3.5Z" fill="#F8F6E8" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round"/>
+      <path d="M52 11.5C63.6 18.2 75 22 86.3 24.5v25.8C86.3 71 73 87.9 52 98.6 31 87.9 17.7 71 17.7 50.3V24.5C29 22 40.4 18.2 52 11.5Z" fill="currentColor"/>
+    </g>
+    <symbol id="shield-safe" viewBox="0 0 104 110">
+      <use href="#shieldArtwork"/>
+      <path d="m32.5 52 13.2 13.2L72 37.8" fill="none" stroke="#FFFDF5" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="shield-unknown" viewBox="0 0 104 110">
+      <use href="#shieldArtwork"/>
+      <g fill="#FFFDF5">
+        <circle cx="36" cy="53" r="4.6"/>
+        <circle cx="52" cy="53" r="4.6"/>
+        <circle cx="68" cy="53" r="4.6"/>
+      </g>
+    </symbol>
+    <symbol id="shield-off" viewBox="0 0 104 110">
+      <use href="#shieldArtwork"/>
+      <path d="M52 31v25" fill="none" stroke="#FFFDF5" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="52" cy="70" r="4.7" fill="#FFFDF5"/>
+    </symbol>
+  </defs>
+</svg>
+
+<main class="preview">
+  <nav class="controls" aria-label="ホーム画面のプレビュー設定">
+    <div class="controls-title">
+      <svg aria-hidden="true"><use href="#icon-sliders"/></svg>
+      表示状態
+    </div>
+    <div class="state-group" role="group" aria-label="表示状態を切り替える">
+      <button type="button" class="state-option" data-state="safe" aria-pressed="true" aria-label="保護ON、不審な連絡なし">保護ON・0件</button>
+      <button type="button" class="state-option" data-state="pending" aria-pressed="false" aria-label="保護ON、不審な連絡が3件">不審な連絡 3件</button>
+      <button type="button" class="state-option" data-state="unknown" aria-pressed="false">保護状態を確認中</button>
+      <button type="button" class="state-option" data-state="off" aria-pressed="false">保護OFF</button>
+      <button type="button" class="state-option" data-state="warning" aria-pressed="false" aria-label="注意の通知">
+        <svg aria-hidden="true"><use href="#icon-alert"/></svg>注意通知
+      </button>
+      <button type="button" class="state-option" data-state="danger" aria-pressed="false" aria-label="危険の通知">
+        <svg aria-hidden="true"><use href="#icon-danger"/></svg>危険通知
+      </button>
+      <button type="button" class="state-option" data-state="family" aria-pressed="false">家族未登録</button>
+    </div>
+    <button type="button" class="scale-switch" id="scaleSwitch" role="switch" aria-checked="false" aria-label="文字サイズ 200パーセント">
+      <span>文字サイズ 200%</span>
+      <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+    </button>
+  </nav>
+
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="screen">
+        <div class="system-bar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="camera"></span>
+          <svg class="system-icons" viewBox="0 0 61 17">
+            <g fill="currentColor">
+              <path d="M0 14h3v-3H0zm5 0h3V8H5zm5 0h3V5h-3zm5 0h3V2h-3z"/>
+              <path d="M21 5.4a12.8 12.8 0 0 1 17 0L29.5 15Z"/>
+              <rect x="42" y="3" width="16" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/>
+              <rect x="44" y="5" width="11" height="7" rx=".7"/>
+              <rect x="59.5" y="6" width="1.5" height="5" rx=".5"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="home" id="home" role="region" aria-label="まもりガード ホーム">
+          <div class="home-content">
+            <svg class="paper-grain" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <pattern id="washi" width="83" height="79" patternUnits="userSpaceOnUse">
+                  <g stroke="#796F4E" stroke-linecap="round" stroke-width=".65" opacity=".62">
+                    <path d="M3 7l4-1m9 6 3 1m12-8 5 .5m12 5 2-1m10 9 5 1m11-12 3 1M8 26l3-1m10 6 4 .7m11-7 3-1m12 5 5 1m13-3 3 .5M1 44l5 1m12-4 3-1m8 9 4 1m8-10 6 1m14 7 3-1m9-7 5 .5M6 62l4-1m14 6 2 1m9-9 5-1m10 7 4 1m11-6 6 .5m5 11 4-1M12 76l5-1m14 1 3-1m19 1 5 .5"/>
+                  </g>
+                  <g fill="#6D7352" opacity=".65">
+                    <circle cx="11" cy="16" r=".65"/>
+                    <circle cx="28" cy="17" r=".45"/>
+                    <circle cx="41" cy="9" r=".55"/>
+                    <circle cx="56" cy="3" r=".5"/>
+                    <circle cx="74" cy="17" r=".7"/>
+                    <circle cx="4" cy="34" r=".45"/>
+                    <circle cx="16" cy="30" r=".55"/>
+                    <circle cx="31" cy="38" r=".7"/>
+                    <circle cx="45" cy="27" r=".5"/>
+                    <circle cx="63" cy="35" r=".55"/>
+                    <circle cx="79" cy="31" r=".5"/>
+                    <circle cx="13" cy="53" r=".65"/>
+                    <circle cx="25" cy="48" r=".45"/>
+                    <circle cx="37" cy="53" r=".6"/>
+                    <circle cx="54" cy="47" r=".55"/>
+                    <circle cx="69" cy="54" r=".65"/>
+                    <circle cx="3" cy="72" r=".45"/>
+                    <circle cx="19" cy="63" r=".65"/>
+                    <circle cx="32" cy="69" r=".45"/>
+                    <circle cx="45" cy="73" r=".6"/>
+                    <circle cx="59" cy="59" r=".5"/>
+                    <circle cx="72" cy="68" r=".55"/>
+                  </g>
+                  <path d="M5 19l5 1m23 1 5-1m21 3 4 1M8 38l5 1m24 5 4-1m31-6 5 1M15 57l5-1m23 4 4 1m25-12 4 1M8 68l4 1m36 1 5-1" fill="none" stroke="#FFFDF1" stroke-width="1" stroke-linecap="round"/>
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#washi)"/>
+            </svg>
+
+            <section class="hero" aria-label="保護の状態とお知らせ">
+              <header class="app-header">
+                <div class="brand">
+                  <svg class="brand-mark" aria-hidden="true"><use href="#brand-emblem"/></svg>
+                  <span>まもりガード</span>
+                </div>
+                <button class="seal" id="seal" aria-label="詳細設定を開くには5秒間長押し" type="button">
+                  <svg class="seal-art" viewBox="0 0 48 48" aria-hidden="true">
+                    <g fill="none" stroke="currentColor" stroke-linecap="round">
+                      <circle cx="24" cy="24" r="20" stroke-width="1.5" stroke-dasharray="51 2 31 1 38 3"/>
+                      <circle cx="24" cy="24" r="16.8" stroke-width="1"/>
+                      <path d="M24 10v5m0 20v5M10 24h4m20 0h4M14.1 14.1l2.8 2.8m14.2 14.2 2.8 2.8m0-19.8-2.8 2.8M16.9 31.1l-2.8 2.8" stroke-width="2"/>
+                    </g>
+                    <circle cx="24" cy="24" r="7.4" fill="currentColor"/>
+                    <path d="M19 25.5q5-3 10 0" stroke="#F8E2C0" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+                  </svg>
+                  <svg class="press-ring" viewBox="0 0 50 50" aria-hidden="true">
+                    <circle cx="25" cy="25" r="23" fill="none" stroke="#893929" opacity=".24" stroke-width="2"/>
+                    <path d="M25 2a23 23 0 0 1 23 23" fill="none" stroke="#893929" stroke-width="3" stroke-linecap="round"/>
+                  </svg>
+                </button>
+              </header>
+
+              <div class="hero-slot" id="heroSlot">
+                <div class="hero-panel status is-active" id="status" data-panel="safe" data-kind="safe" tabindex="-1" aria-labelledby="safeTitle" aria-describedby="safeMessage">
+                  <svg class="status-mark" viewBox="0 0 104 110" aria-hidden="true">
+                    <use href="#shield-safe"/>
+                  </svg>
+                  <h1 id="safeTitle">保護<span class="latin">ON</span></h1>
+                  <p class="status-message" id="safeMessage"><span>不審な連絡は</span><span>ありません</span></p>
+                </div>
+
+                <div class="hero-panel status" data-panel="pending" data-kind="pending" tabindex="-1" aria-hidden="true" inert aria-labelledby="pendingTitle" aria-describedby="pendingMessage">
+                  <svg class="status-mark" viewBox="0 0 104 110" aria-hidden="true">
+                    <use href="#shield-safe"/>
+                  </svg>
+                  <h1 id="pendingTitle">保護<span class="latin">ON</span></h1>
+                  <p class="status-message" id="pendingMessage"><span>不審な連絡が</span><span>3件あります</span></p>
+                </div>
+
+                <div class="hero-panel status" data-panel="detected" data-kind="pending" tabindex="-1" aria-hidden="true" inert aria-labelledby="detectedTitle" aria-describedby="detectedMessage">
+                  <svg class="status-mark" viewBox="0 0 104 110" aria-hidden="true">
+                    <use href="#shield-safe"/>
+                  </svg>
+                  <h1 id="detectedTitle">保護<span class="latin">ON</span></h1>
+                  <p class="status-message" id="detectedMessage"><span>不審な連絡が</span><span>1件あります</span></p>
+                </div>
+
+                <div class="hero-panel status" data-panel="unknown" data-kind="unknown" tabindex="-1" aria-hidden="true" inert aria-labelledby="unknownTitle" aria-describedby="unknownMessage">
+                  <svg class="status-mark" viewBox="0 0 104 110" aria-hidden="true">
+                    <use href="#shield-unknown"/>
+                  </svg>
+                  <h1 id="unknownTitle">確認中</h1>
+                  <p class="status-message" id="unknownMessage"><span>保護状態を</span><span>調べています</span></p>
+                </div>
+
+                <div class="hero-panel status" data-panel="off" data-kind="off" tabindex="-1" aria-hidden="true" inert aria-labelledby="offTitle" aria-describedby="offMessage">
+                  <svg class="status-mark" viewBox="0 0 104 110" aria-hidden="true">
+                    <use href="#shield-off"/>
+                  </svg>
+                  <h1 id="offTitle">保護<span class="latin">OFF</span></h1>
+                  <p class="status-message" id="offMessage"><span>設定で保護を</span><span>オンにして</span><span>ください</span></p>
+                </div>
+
+                <aside class="hero-panel notice" data-panel="warning" data-tone="warning" tabindex="-1" aria-hidden="true" inert aria-labelledby="warningTitle" aria-describedby="warningBody">
+                  <div class="notice-heading">
+                    <svg class="notice-icon" aria-hidden="true"><use href="#icon-alert"/></svg>
+                    <h2 class="notice-title" id="warningTitle">注意</h2>
+                  </div>
+                  <p class="notice-body" id="warningBody">
+                    <span>リンクを開く前に</span>
+                    <span>家族へ相談</span>
+                  </p>
+                  <button type="button" class="notice-close" aria-label="注意のお知らせを閉じる" tabindex="-1">
+                    <svg aria-hidden="true"><use href="#icon-close"/></svg>
+                    <span>閉じる</span>
+                  </button>
+                </aside>
+
+                <aside class="hero-panel notice" data-panel="danger" data-tone="danger" tabindex="-1" aria-hidden="true" inert aria-labelledby="dangerTitle" aria-describedby="dangerBody">
+                  <div class="notice-heading">
+                    <svg class="notice-icon" aria-hidden="true"><use href="#icon-danger"/></svg>
+                    <h2 class="notice-title" id="dangerTitle">危険</h2>
+                  </div>
+                  <p class="notice-body" id="dangerBody">
+                    <span>詐欺の疑い</span>
+                    <span>お金は払わないで</span>
+                  </p>
+                  <button type="button" class="notice-close" aria-label="危険のお知らせを閉じる" tabindex="-1">
+                    <svg aria-hidden="true"><use href="#icon-close"/></svg>
+                    <span>閉じる</span>
+                  </button>
+                </aside>
+
+                <aside class="hero-panel notice" data-panel="family" data-tone="family" tabindex="-1" aria-hidden="true" inert aria-labelledby="familyTitle" aria-describedby="familyBody">
+                  <div class="notice-heading">
+                    <svg class="notice-icon" aria-hidden="true"><use href="#icon-family"/></svg>
+                    <h2 class="notice-title" id="familyTitle">家族未登録</h2>
+                  </div>
+                  <p class="notice-body" id="familyBody">
+                    <span>家族と一緒に</span>
+                    <span>連絡先を登録</span>
+                  </p>
+                  <button type="button" class="notice-close" aria-label="家族未登録のお知らせを閉じる" tabindex="-1">
+                    <svg aria-hidden="true"><use href="#icon-close"/></svg>
+                    <span>閉じる</span>
+                  </button>
+                </aside>
+              </div>
+
+              <div class="sr-only" id="politeAnnouncement" role="status" aria-live="polite" aria-atomic="true"></div>
+              <div class="sr-only" id="urgentAnnouncement" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+              <svg class="landscape" viewBox="0 0 396 151" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" preserveAspectRatio="xMidYMax meet">
+                <defs>
+                  <clipPath id="fieldClip">
+                    <path d="M0 94Q66 77 131 96T258 101Q327 82 396 89V151H0Z"/>
+                  </clipPath>
+                  <pattern id="fieldStitch" width="15" height="15" patternUnits="userSpaceOnUse" patternTransform="rotate(12)">
+                    <path d="M3 2v5m4-2L3 7" stroke="#456B3D" stroke-width="1.15" stroke-linecap="round" opacity=".22"/>
+                  </pattern>
+                  <g id="cedar">
+                    <path d="M0 0v34" stroke="#4A5C3E" stroke-width="2.2"/>
+                    <path d="M0-3C-3 3-4 7-7 11h3l-6 9h4l-6 8h24l-6-8h4l-6-9h3Z" fill="currentColor"/>
+                    <path d="M0 7v18m0-9-4-3m4 8 5-4" stroke="#F6F4DC" stroke-width="1" opacity=".35" stroke-linecap="round"/>
+                  </g>
+                  <g id="grass">
+                    <path d="M0 0q-1-6-5-8M0 0q0-7 2-11M0 0q3-5 6-6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                  </g>
+                  <g id="flower">
+                    <path d="M0 0v-12m0 7-4-3" stroke="#537842" stroke-width="1.5" stroke-linecap="round"/>
+                    <g fill="#FFF7DD">
+                      <circle cy="-14" r="2.4"/>
+                      <circle cx="-3" cy="-11.5" r="2.3"/>
+                      <circle cx="3" cy="-11.5" r="2.3"/>
+                      <circle cx="-1.9" cy="-8.7" r="2.1"/>
+                      <circle cx="1.9" cy="-8.7" r="2.1"/>
+                    </g>
+                    <circle cy="-11.5" r="1.8" fill="#D7A447"/>
+                  </g>
+                </defs>
+
+                <path d="M-16 24H67c5 0 5-5 0-5H53C50 9 40 8 34 12 29 2 12 3 10 15H-7Z" fill="#FBFBED" opacity=".92"/>
+                <path d="M318 25h90V9h-15c-4-9-16-10-22-2-7-6-20-3-22 7h-15c-8 0-10 3-10 6h-6c-4 0-4 5 0 5Z" fill="#F9FAED" opacity=".94"/>
+                <path d="M8 31h27m14 0h12m262 1h33m7 0h12" stroke="#F6FAF2" stroke-width="2.4" stroke-linecap="round"/>
+
+                <path d="M83 88c32-11 64-28 87-48l18-17c3-3 5-4 9-4h16c4 0 6 2 9 5l15 16c22 23 49 38 82 49Z" fill="#86B1C1"/>
+                <path d="M141 65q29-24 47-42c3-3 5-4 9-4h16c4 0 6 2 9 5l15 16q7 7 15 14l-20-6-3 10-12-9-5 15-10-20-11 12-4-10-17 11-1-8Z" fill="#F9F9EC"/>
+                <path d="M204 25q-3 10-12 18m21-16 10 14m-24 30 8-15m9 11 11 11m-47-15-16 13" stroke="#DAE9E4" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+                <path d="M-9 70Q38 35 84 63t76 15q31-15 63 1t68-1q50-37 114-17v66H-9Z" fill="#94B9A0"/>
+                <path d="M-9 80q34-19 73-6t71 15q39 2 72 4t76-11q66-24 122-5v59H-9Z" fill="#709C79"/>
+                <path d="M-5 82Q39 67 84 82t97 16q77-8 126-12t94 5v59H-5Z" fill="#AEC989"/>
+
+                <g color="#376D52">
+                  <use href="#cedar" transform="translate(20 51) scale(.92)"/>
+                  <use href="#cedar" transform="translate(37 43) scale(1.2)"/>
+                  <use href="#cedar" transform="translate(54 57) scale(.8)"/>
+                </g>
+                <g color="#4C815C">
+                  <use href="#cedar" transform="translate(337 56) scale(.9)"/>
+                  <use href="#cedar" transform="translate(357 42) scale(1.22)"/>
+                  <use href="#cedar" transform="translate(376 52) scale(1.03)"/>
+                  <use href="#cedar" transform="translate(391 61) scale(.8)"/>
+                </g>
+
+                <g transform="translate(77 49)">
+                  <path d="M-5 42h74" stroke="#577746" stroke-width="2.3" stroke-linecap="round"/>
+                  <path d="M5 21h49v21H5Z" fill="#F4E6C5"/>
+                  <path d="M54 21h13v21H54Z" fill="#DFC89F"/>
+                  <path d="M11 22v20m36-20v20M6 26h46" stroke="#936D47" stroke-width="1.7"/>
+                  <path d="M24 30h10v12H24Z" fill="#6E5740"/>
+                  <path d="M14 30h7v7h-7Zm23 0h7v7h-7Z" fill="#8FB8BC" stroke="#8C6B45" stroke-width="1.2"/>
+                  <path d="M58 28h5v7h-5Z" fill="#789F9D"/>
+                  <path d="M-2 24 12 7h41l15 17Z" fill="#954B36"/>
+                  <path d="M-2 24 12 7h30L29 24Z" fill="#B86243"/>
+                  <path d="M-3 24h72M12 7h41" stroke="#743F2F" stroke-width="2.3" stroke-linecap="round"/>
+                  <path d="M8 20h23m-18-6h23m11-3 8 10m-14-6 5 6m10-8 6 8" stroke="#E2A27D" stroke-width="1" opacity=".75"/>
+                  <path d="M49 6V0h6v11" fill="#996847"/>
+                </g>
+
+                <path d="M0 94Q66 77 131 96T258 101Q327 82 396 89V151H0Z" fill="#92B768"/>
+                <g clip-path="url(#fieldClip)">
+                  <path d="M-2 84q86 5 146 27t117 27H-2Z" fill="#7FA858"/>
+                  <path d="M244 103q99-2 162-16v55H204Z" fill="#A1BE68"/>
+                  <path d="M249 109q91-9 159-11m-142 18q81-7 131-9m-143 17q94-6 151-5" stroke="#E1D88B" stroke-width="2.6" opacity=".8"/>
+                  <path d="M-3 90q93 13 132 31m-139-19q67 8 98 23" stroke="#5E8B4D" stroke-width="1.7" opacity=".7"/>
+                  <path d="M117 88q29 9 68 12c18 1 32 6 21 11-10 4-39 7-53 16l-8 9 61 4c4-12 15-15 28-23 17-10 0-17-30-20-36-3-56-2-87-9Z" fill="#F0DFAF"/>
+                  <path d="M0 78h137v61H0Z" fill="url(#fieldStitch)"/>
+                </g>
+
+                <g color="#466F3C">
+                  <use href="#grass" transform="translate(9 111) scale(.9)"/>
+                  <use href="#grass" transform="translate(45 121) scale(.75)"/>
+                  <use href="#grass" transform="translate(72 108) scale(.8)"/>
+                  <use href="#grass" transform="translate(301 119) scale(.9)"/>
+                  <use href="#grass" transform="translate(355 109) scale(.9)"/>
+                  <use href="#grass" transform="translate(389 119)"/>
+                </g>
+                <use href="#flower" transform="translate(25 114) scale(.8)"/>
+                <use href="#flower" transform="translate(39 119) scale(.65)"/>
+                <use href="#flower" transform="translate(82 118) scale(.7)"/>
+                <use href="#flower" transform="translate(325 119) scale(.73)"/>
+                <use href="#flower" transform="translate(371 114) scale(.9)"/>
+
+                <path d="M-2 119c41 6 78 6 103 4s65 7 96 7c30 0 55-5 89-5s70 4 112-5v34H-2Z" fill="#FAF6EC"/>
+                <path d="M-2 124c41 5 73 4 103 3s69 8 96 7 52-5 89-5 71 3 112-5" stroke="#D7D9BB" stroke-width="1.15" stroke-dasharray="3 6" stroke-linecap="round"/>
+              </svg>
+            </section>
+
+            <section class="actions" aria-label="ホームの操作">
+              <button class="action" id="suspiciousAction" type="button" aria-label="不審な連絡">
+                <span class="action-leading" aria-hidden="true">
+                  <svg class="action-icon"><use href="#icon-contact"/></svg>
+                  <span class="action-count" id="compactCount" hidden></span>
+                </span>
+                <span class="action-label">不審な連絡<span class="action-count" id="actionCount" aria-hidden="true" hidden></span></span>
+                <svg class="action-arrow" aria-hidden="true"><use href="#icon-chevron"/></svg>
+              </button>
+              <button class="action" id="familyAction" type="button">
+                <svg class="action-icon" aria-hidden="true"><use href="#icon-family"/></svg>
+                <span class="action-label">家族へ連絡</span>
+                <svg class="action-arrow" aria-hidden="true"><use href="#icon-chevron"/></svg>
+              </button>
+              <button class="action" id="recordAction" type="button">
+                <svg class="action-icon" aria-hidden="true"><use href="#icon-record"/></svg>
+                <span class="action-label">今日の記録</span>
+                <svg class="action-arrow" aria-hidden="true"><use href="#icon-chevron"/></svg>
+              </button>
+            </section>
+          </div>
+        </div>
+
+        <div class="gesture-bar" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
+  <div class="preview-feedback" id="feedback" role="status" aria-live="polite"></div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const byId = id => document.getElementById(id);
+  const phone = byId("phone");
+  const heroSlot = byId("heroSlot");
+  const scaleSwitch = byId("scaleSwitch");
+  const seal = byId("seal");
+  const feedback = byId("feedback");
+  const suspiciousAction = byId("suspiciousAction");
+  const familyAction = byId("familyAction");
+  const recordAction = byId("recordAction");
+  const actionCount = byId("actionCount");
+  const compactCount = byId("compactCount");
+  const politeAnnouncement = byId("politeAnnouncement");
+  const urgentAnnouncement = byId("urgentAnnouncement");
+  const stateButtons = Array.from(document.querySelectorAll("[data-state]"));
+  const panels = new Map(
+    Array.from(heroSlot.querySelectorAll("[data-panel]"), panel => [
+      panel.dataset.panel,
+      panel
+    ])
+  );
+
+  const states = Object.freeze({
+    safe: {
+      panel: "safe",
+      count: 0,
+      announcement: "保護ON。不審な連絡はありません。"
+    },
+    pending: {
+      panel: "pending",
+      count: 3,
+      announcement: "保護ON。不審な連絡が3件あります。"
+    },
+    unknown: {
+      panel: "unknown",
+      count: null,
+      announcement: "保護状態を調べています。"
+    },
+    off: {
+      panel: "off",
+      count: null,
+      announcement: "保護OFF。設定で保護をオンにしてください。"
+    },
+    warning: {
+      panel: "warning",
+      returnPanel: "detected",
+      count: 1,
+      announcement: "注意。リンクを開く前に家族へ相談してください。"
+    },
+    danger: {
+      panel: "danger",
+      returnPanel: "detected",
+      count: 1,
+      announcement: "危険。詐欺の疑いがあります。お金は払わないでください。"
+    },
+    family: {
+      panel: "family",
+      returnPanel: "safe",
+      count: 0,
+      announcement: "家族の連絡先が未登録です。家族と一緒に連絡先を登録してください。"
+    }
+  });
+
+  let currentState = "safe";
+  let currentPanel = "safe";
+  let feedbackTimer = null;
+  let pressTimer = null;
+  let pressStarted = false;
+  let pointerOrigin = null;
+  let activePointer = null;
+
+  function showFeedback(message) {
+    clearTimeout(feedbackTimer);
+    feedback.textContent = message;
+    feedbackTimer = setTimeout(() => {
+      feedback.textContent = "";
+    }, 5000);
+  }
+
+  function announce(message, urgent = false) {
+    politeAnnouncement.textContent = "";
+    urgentAnnouncement.textContent = "";
+    const target = urgent ? urgentAnnouncement : politeAnnouncement;
+    target.textContent = message;
+  }
+
+  function setPanel(key, moveFocus = false) {
+    const nextPanel = panels.get(key);
+    if (!nextPanel) return;
+
+    const previousPanel = panels.get(currentPanel);
+    const focusWasInside = previousPanel &&
+      previousPanel.contains(document.activeElement);
+
+    if (previousPanel !== nextPanel) {
+      nextPanel.removeAttribute("aria-hidden");
+      nextPanel.removeAttribute("inert");
+
+      const nextClose = nextPanel.querySelector(".notice-close");
+      if (nextClose) nextClose.removeAttribute("tabindex");
+
+      nextPanel.classList.add("is-active");
+
+      if (moveFocus || focusWasInside) {
+        nextPanel.focus({ preventScroll: true });
+      }
+
+      if (previousPanel) {
+        previousPanel.classList.remove("is-active");
+        previousPanel.setAttribute("aria-hidden", "true");
+        previousPanel.setAttribute("inert", "");
+
+        const previousClose = previousPanel.querySelector(".notice-close");
+        if (previousClose) previousClose.setAttribute("tabindex", "-1");
+      }
+
+      currentPanel = key;
+    } else if (moveFocus) {
+      nextPanel.focus({ preventScroll: true });
+    }
+  }
+
+  function setCount(count) {
+    const visible = Number.isInteger(count) && count > 0;
+    const label = visible ? `${count}件` : "";
+
+    for (const badge of [actionCount, compactCount]) {
+      badge.textContent = label;
+      badge.hidden = !visible;
+    }
+
+    suspiciousAction.classList.toggle("has-count", visible);
+    suspiciousAction.setAttribute(
+      "aria-label",
+      visible ? `不審な連絡、${count}件` : "不審な連絡"
+    );
+  }
+
+  function renderState(key, options = {}) {
+    if (!Object.prototype.hasOwnProperty.call(states, key)) return;
+
+    const state = states[key];
+
+    cancelHold();
+    clearTimeout(feedbackTimer);
+    feedback.textContent = "";
+    currentState = key;
+
+    stateButtons.forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.state === key));
+    });
+
+    setCount(state.count);
+    setPanel(state.panel, Boolean(options.focus));
+
+    if (options.announce !== false) {
+      announce(state.announcement, key === "danger");
+    }
+  }
+
+  function closeNotice() {
+    const state = states[currentState];
+    if (!state.returnPanel || currentPanel !== state.panel) return;
+
+    setPanel(state.returnPanel, true);
+
+    politeAnnouncement.textContent = "";
+    urgentAnnouncement.textContent = "";
+
+    if (state.returnPanel === "safe") {
+      stateButtons.forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.state === "safe"));
+      });
+    } else {
+      stateButtons.forEach(button => {
+        button.setAttribute("aria-pressed", "false");
+      });
+    }
+  }
+
+  stateButtons.forEach(button => {
+    button.addEventListener("click", () => {
+      renderState(button.dataset.state);
+    });
+  });
+
+  scaleSwitch.addEventListener("click", () => {
+    const enabled = !phone.classList.contains("large");
+    phone.classList.toggle("large", enabled);
+    scaleSwitch.setAttribute("aria-checked", String(enabled));
+  });
+
+  heroSlot.querySelectorAll(".notice-close").forEach(button => {
+    button.addEventListener("click", closeNotice);
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const state = states[currentState];
+
+    if (state.returnPanel && currentPanel === state.panel) {
+      event.preventDefault();
+      closeNotice();
+    }
+  });
+
+  function previewAction(name) {
+    showFeedback(`「${name}」を選択しました。ホーム画面のプレビューです。`);
+    phone.dispatchEvent(new CustomEvent("scamguard-action", {
+      bubbles: true,
+      detail: {
+        action: name,
+        state: currentState,
+        panel: currentPanel
+      }
+    }));
+  }
+
+  suspiciousAction.addEventListener("click", () => {
+    previewAction("不審な連絡");
+  });
+
+  familyAction.addEventListener("click", () => {
+    if (currentState === "family") {
+      renderState("family", { focus: true });
+      return;
+    }
+
+    previewAction("家族へ連絡");
+  });
+
+  recordAction.addEventListener("click", () => {
+    previewAction("今日の記録");
+  });
+
+  function beginHold() {
+    if (pressStarted) return;
+
+    pressStarted = true;
+    seal.classList.add("holding");
+
+    pressTimer = setTimeout(() => {
+      if (!pressStarted) return;
+
+      seal.classList.remove("holding");
+      previewAction("詳細設定");
+    }, 5000);
+  }
+
+  function cancelHold() {
+    clearTimeout(pressTimer);
+    pressTimer = null;
+    pressStarted = false;
+    pointerOrigin = null;
+    activePointer = null;
+    seal.classList.remove("holding");
+  }
+
+  seal.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0 || pressStarted) return;
+
+    activePointer = event.pointerId;
+    pointerOrigin = { x: event.clientX, y: event.clientY };
+
+    if (seal.setPointerCapture) {
+      try {
+        seal.setPointerCapture(event.pointerId);
+      } catch {
+        cancelHold();
+        return;
+      }
+    }
+
+    beginHold();
+  });
+
+  seal.addEventListener("pointermove", event => {
+    if (!pointerOrigin || !pressStarted || event.pointerId !== activePointer) return;
+
+    const distance = Math.hypot(
+      event.clientX - pointerOrigin.x,
+      event.clientY - pointerOrigin.y
+    );
+
+    if (distance > 18) cancelHold();
+  });
+
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => {
+    seal.addEventListener(type, event => {
+      if (event.pointerId === activePointer) cancelHold();
+    });
+  });
+
+  seal.addEventListener("blur", cancelHold);
+  seal.addEventListener("contextmenu", event => event.preventDefault());
+
+  seal.addEventListener("keydown", event => {
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      if (!event.repeat) beginHold();
+    }
+
+    if (event.key === "Escape") {
+      cancelHold();
+      event.stopPropagation();
+    }
+  });
+
+  seal.addEventListener("keyup", event => {
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      cancelHold();
+    }
+  });
+
+  seal.addEventListener("click", event => event.preventDefault());
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) cancelHold();
+  });
+
+  window.addEventListener("blur", cancelHold);
+
+  phone.addEventListener("scamguard-notification", event => {
+    const key = event.detail && event.detail.type;
+
+    if (key === "warning" || key === "danger" || key === "family") {
+      renderState(key);
+    }
+  });
+
+  renderState("safe", { announce: false });
+
+  requestAnimationFrame(() => {
+    heroSlot.classList.add("ready");
+  });
+})();
+</script>
+</body>
+</html>

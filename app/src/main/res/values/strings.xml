@@ -19,4 +19,13 @@
     <string name="shiba_cd_resting">休んでいる柴犬</string>
     <string name="settings_title">詳細設定</string>
     <string name="sun_cd_settings">詳細設定（長押し）</string>
+    <string name="warning_suspicious_title">注意</string>
+    <string name="warning_suspicious_body">タップする前に、ご家族に相談してください。</string>
+    <string name="warning_dangerous_title">危険</string>
+    <string name="warning_dangerous_body">リンクを開いたり、お金を送ったりせず、ご家族に電話してください。</string>
+    <string name="warning_call_family">家族に電話</string>
+    <string name="warning_message_family">家族にメッセージ</string>
+    <string name="warning_acknowledge">わかりました</string>
+    <string name="status_checking_title">確認中</string>
+    <string name="status_checking_sub">保護の状態を確認しています</string>
 </resources>
