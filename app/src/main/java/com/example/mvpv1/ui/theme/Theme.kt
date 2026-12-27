@@ -7,19 +7,19 @@ import androidx.compose.runtime.Composable
 private val ScamGuardColorScheme = lightColorScheme(
     primary = ProtectionGreen,
     onPrimary = BubbleCream,
-    secondary = WoodPost,
+    secondary = RoofBrown,
     onSecondary = BubbleCream,
     tertiary = WarningAmber,
     onTertiary = BubbleCream,
     error = WarningTerracotta,
     onError = BubbleCream,
-    background = SkyProtectedBottom,
+    background = WashiCream,
     onBackground = BubbleInkTitle,
     surface = BubbleCream,
     onSurface = BubbleInkTitle,
-    surfaceVariant = StoneTop,
-    onSurfaceVariant = StoneSubInk,
-    outline = WoodOutline
+    surfaceVariant = PathCream,
+    onSurfaceVariant = BubbleInkSub,
+    outline = CheckingInk
 )
 
 /** Always uses the calm storybook palette (dynamic wallpaper colors disabled by design). */

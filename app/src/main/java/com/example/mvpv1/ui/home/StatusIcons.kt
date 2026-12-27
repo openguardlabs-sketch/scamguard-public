@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.example.mvpv1.ui.theme.BubbleCream
 import com.example.mvpv1.ui.theme.CheckingInk
 import com.example.mvpv1.ui.theme.ProtectionGreen
-import com.example.mvpv1.ui.theme.StoneSubInk
 import com.example.mvpv1.ui.theme.WarningTerracotta
 
 /** UI-only protection states so CHECKING never shows false reassurance. */
@@ -75,47 +74,52 @@ private fun DrawScope.drawAlertGlyph(w: Float, h: Float) {
 
 private fun DrawScope.drawDotsGlyph(w: Float, h: Float) {
     val r = w * 0.065f
-    listOf(0.32f, 0.5f, 0.68f).forEach { fx ->
-        drawCircle(BubbleCream, r, Offset(w * fx, h * 0.5f))
-    }
+    listOf(0.32f, 0.5f, 0.68f).forEach { fx -> drawCircle(BubbleCream, r, Offset(w * fx, h * 0.5f)) }
 }
 
+/** Tinted action icon ensuring >=4.5:1 contrast on both dark primary and light secondary buttons. */
 @Composable
-internal fun RockVectorIcon(icon: RockIcon, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(22.dp)) {
-        val s = size.minDimension
+internal fun RockVectorIcon(
+    icon: RockIcon,
+    tint: Color = ProtectionGreen,
+    glyphColor: Color = BubbleCream,
+    size: Dp = 22.dp,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier.size(size)) {
+        val s = this.size.minDimension
         when (icon) {
-            RockIcon.WARNING -> drawWarning(s, center)
-            RockIcon.PHONE -> drawPhone(s, center)
-            RockIcon.CHART -> drawChart(s, center)
+            RockIcon.WARNING -> drawWarning(s, center, tint, glyphColor)
+            RockIcon.PHONE -> drawPhone(s, center, tint)
+            RockIcon.CHART -> drawChart(s, center, tint)
         }
     }
 }
 
-private fun DrawScope.drawWarning(s: Float, c: Offset) {
+private fun DrawScope.drawWarning(s: Float, c: Offset, tint: Color, glyphColor: Color) {
     val p = Path().apply {
         moveTo(c.x, c.y - s * 0.43f)
         lineTo(c.x + s * 0.47f, c.y + s * 0.39f)
         lineTo(c.x - s * 0.47f, c.y + s * 0.39f)
         close()
     }
-    drawPath(p, StoneSubInk)
-    drawLine(BubbleCream, Offset(c.x, c.y - s * 0.14f), Offset(c.x, c.y + s * 0.13f), s * 0.1f, StrokeCap.Round)
-    drawCircle(BubbleCream, s * 0.065f, Offset(c.x, c.y + s * 0.27f))
+    drawPath(p, tint)
+    drawLine(glyphColor, Offset(c.x, c.y - s * 0.14f), Offset(c.x, c.y + s * 0.13f), s * 0.1f, StrokeCap.Round)
+    drawCircle(glyphColor, s * 0.065f, Offset(c.x, c.y + s * 0.27f))
 }
 
-private fun DrawScope.drawPhone(s: Float, c: Offset) {
+private fun DrawScope.drawPhone(s: Float, c: Offset, tint: Color) {
     val box = Offset(c.x - s * 0.4f, c.y - s * 0.4f)
-    drawArc(StoneSubInk, 190f, 160f, false, box, Size(s * 0.8f, s * 0.8f), style = Stroke(s * 0.17f, cap = StrokeCap.Round))
-    drawCircle(StoneSubInk, s * 0.135f, Offset(c.x - s * 0.28f, c.y + s * 0.23f))
-    drawCircle(StoneSubInk, s * 0.135f, Offset(c.x + s * 0.28f, c.y - s * 0.23f))
+    drawArc(tint, 190f, 160f, false, box, Size(s * 0.8f, s * 0.8f), style = Stroke(s * 0.17f, cap = StrokeCap.Round))
+    drawCircle(tint, s * 0.135f, Offset(c.x - s * 0.28f, c.y + s * 0.23f))
+    drawCircle(tint, s * 0.135f, Offset(c.x + s * 0.28f, c.y - s * 0.23f))
 }
 
-private fun DrawScope.drawChart(s: Float, c: Offset) {
+private fun DrawScope.drawChart(s: Float, c: Offset, tint: Color) {
     repeat(3) { i ->
         val f = 0.32f + i * 0.24f
         drawRoundRect(
-            StoneSubInk,
+            tint,
             Offset(c.x - s * 0.43f + i * s * 0.31f, c.y + s * 0.41f - s * f),
             Size(s * 0.21f, s * f),
             CornerRadius(s * 0.06f, s * 0.06f)

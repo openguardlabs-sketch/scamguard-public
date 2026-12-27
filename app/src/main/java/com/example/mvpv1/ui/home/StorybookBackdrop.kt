@@ -16,27 +16,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import com.example.mvpv1.ui.theme.SkyCheckingBottom
-import com.example.mvpv1.ui.theme.SkyCheckingTop
-import com.example.mvpv1.ui.theme.SkyOffBottom
-import com.example.mvpv1.ui.theme.SkyOffTop
-import com.example.mvpv1.ui.theme.SkyProtectedBottom
-import com.example.mvpv1.ui.theme.SkyProtectedTop
+import com.example.mvpv1.ui.theme.*
 
-internal const val SUN_CENTER_X = 0.86f
-internal const val SUN_CENTER_Y = 0.145f
-
-private val FujiBlue = Color(0xFF9EB4C4)
-private val FujiSnow = Color(0xFFFDFBF7)
-private val HillFar = Color(0xFFA7C68E)
-private val HillNear = Color(0xFF83B161)
-private val PineDark = Color(0xFF476D45)
-private val RoofBrown = Color(0xFF9A5A3E)
-private val WallCream = Color(0xFFF7F0E2)
-private val PathCream = Color(0xFFE7DFCB)
-private val CloudSoft = Color(0xCCFDFBF7)
-
-/** Calm Mount Fuji & mountain village storybook backdrop used behind HomeScreen. */
+/** Calm Mount Fuji & mountain village storybook backdrop rendered behind HomeScreen. */
 @Composable
 internal fun StorybookBackdrop(status: ProtectionVisualState, modifier: Modifier = Modifier) {
     val skyTop by animateColorAsState(
@@ -120,21 +102,27 @@ private fun DrawScope.drawHillsAndPath(w: Float, h: Float, horizon: Float) {
     drawPath(near, HillNear)
     val path = Path().apply {
         moveTo(w * 0.47f, horizon * 0.97f)
-        quadraticTo(w * 0.42f, horizon * 1.06f, w * 0.35f, h * 0.68f)
-        lineTo(w * 0.54f, h * 0.68f)
+        quadraticTo(w * 0.42f, horizon * 1.06f, w * 0.34f, h * 0.68f)
+        lineTo(w * 0.56f, h * 0.68f)
         quadraticTo(w * 0.50f, horizon * 1.05f, w * 0.51f, horizon * 0.97f)
         close()
     }
     drawPath(path, PathCream)
-    drawRect(Color(0xFFFAF6EC), topLeft = Offset(0f, h * 0.66f), size = Size(w, h * 0.34f))
+    // Soft feathered transition into the lower washi ground (avoids hard horizontal clipping seam).
+    drawRect(
+        brush = Brush.verticalGradient(listOf(Color.Transparent, WashiCream), h * 0.62f, h * 0.71f),
+        topLeft = Offset(0f, h * 0.62f),
+        size = Size(w, h * 0.09f)
+    )
+    drawRect(WashiCream, topLeft = Offset(0f, h * 0.71f), size = Size(w, h * 0.29f))
 }
 
 private fun DrawScope.drawPineCluster(x: Float, baseY: Float, size: Float) {
     listOf(-0.6f to 0.78f, 0f to 1f, 0.55f to 0.82f).forEach { (dx, s) ->
         val cx = x + dx * size
-        val h = size * 1.4f * s
+        val treeH = size * 1.4f * s
         val tree = Path().apply {
-            moveTo(cx, baseY - h)
+            moveTo(cx, baseY - treeH)
             lineTo(cx - size * 0.38f * s, baseY)
             lineTo(cx + size * 0.38f * s, baseY)
             close()
@@ -145,6 +133,8 @@ private fun DrawScope.drawPineCluster(x: Float, baseY: Float, size: Float) {
 
 private fun DrawScope.drawHouse(x: Float, baseY: Float, w: Float) {
     val bodyH = w * 0.56f
+    val padX = 4.dp.toPx()
+    val padY = 1.dp.toPx()
     drawRect(WallCream, Offset(x, baseY - bodyH), Size(w, bodyH))
     val roof = Path().apply {
         moveTo(x - w * 0.14f, baseY - bodyH)
@@ -154,19 +144,6 @@ private fun DrawScope.drawHouse(x: Float, baseY: Float, w: Float) {
     }
     drawPath(roof, RoofBrown)
     drawRect(RoofBrown, Offset(x + w * 0.42f, baseY - bodyH * 0.58f), Size(w * 0.22f, bodyH * 0.58f))
-    drawLine(Color(0xFF7D9B4E), Offset(x - 10f, baseY + 2f), Offset(x + w + 10f, baseY + 2f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-    drawRect(Color(0xFF9EB4C4), Offset(x + w * 0.14f, baseY - bodyH * 0.55f), Size(w * 0.18f, w * 0.18f), style = Stroke(1.2.dp.toPx()))
-}
-
-internal fun DrawScope.drawGrassTuft(base: Offset, scale: Float = 1f, color: Color = Color(0xFF5F8A3A)) {
-    val h = 11.dp.toPx() * scale
-    val spread = h * 0.45f
-    val stroke = 2.dp.toPx() * scale
-    listOf(-spread to -h, 0f to -h * 1.25f, spread to -h * 0.85f).forEach { blade ->
-        val p = Path().apply {
-            moveTo(base.x, base.y)
-            quadraticTo(base.x + blade.first * 0.4f, base.y + blade.second * 0.6f, base.x + blade.first, base.y + blade.second)
-        }
-        drawPath(p, color, style = Stroke(stroke, cap = StrokeCap.Round))
-    }
+    drawLine(GroundLineGreen, Offset(x - padX, baseY + padY), Offset(x + w + padX, baseY + padY), 2.dp.toPx(), StrokeCap.Round)
+    drawRect(FujiBlue, Offset(x + w * 0.14f, baseY - bodyH * 0.55f), Size(w * 0.18f, w * 0.18f), style = Stroke(1.2.dp.toPx()))
 }

@@ -8,13 +8,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mvpv1.ui.home.HomeAction
 import com.example.mvpv1.ui.home.HomeScreen
 import com.example.mvpv1.ui.home.HomeUiState
+import com.example.mvpv1.ui.home.NoticeTone
 import com.example.mvpv1.ui.home.ProtectionVisualState
 import com.example.mvpv1.ui.theme.BubbleCream
 import com.example.mvpv1.ui.theme.BubbleInkTitle
@@ -40,11 +42,12 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun HomeRoute() {
-    var status by remember { mutableStateOf(ProtectionVisualState.ON) }
-    var notice by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // Honest default: CHECKING until real listener/status box is wired (never fake ON).
+    var status by rememberSaveable { mutableStateOf(ProtectionVisualState.CHECKING) }
+    var notice by remember { mutableStateOf<Triple<String, String, NoticeTone>?>(null) }
     val snack = remember { SnackbarHostState() }
     val ctx = LocalContext.current
-    var taps by remember { mutableIntStateOf(0) }
+    var taps by rememberSaveable { mutableIntStateOf(0) }
     var pendingTap by remember { mutableStateOf<Pair<Int, HomeAction>?>(null) }
     val titleRes = when (pendingTap?.second) {
         HomeAction.SCAMS -> R.string.rock_scams_title
@@ -64,7 +67,8 @@ private fun HomeRoute() {
                 status = status,
                 suspiciousCount = 0,
                 noticeTitle = notice?.first,
-                noticeBody = notice?.second
+                noticeBody = notice?.second,
+                noticeTone = notice?.third ?: NoticeTone.INFO
             ),
             onAction = { action ->
                 if (action == HomeAction.DISMISS_NOTICE) {
@@ -75,7 +79,10 @@ private fun HomeRoute() {
                 }
             }
         )
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 18.dp, vertical = 20.dp)) { data ->
+        SnackbarHost(
+            snack,
+            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp, start = 18.dp, end = 18.dp)
+        ) { data ->
             Snackbar(snackbarData = data, containerColor = BubbleInkTitle, contentColor = BubbleCream, shape = RoundedCornerShape(16.dp))
         }
     }
