@@ -149,7 +149,10 @@ private val flowSaver = listSaver<Flow, Any>(
 internal fun OnboardingGate(home: @Composable () -> Unit) {
     val context = LocalContext.current
     val store = remember {
-        OnboardingStore(context.getSharedPreferences(OnboardingStore.FILE, Context.MODE_PRIVATE))
+        OnboardingStore(
+            prefs = context.getSharedPreferences(OnboardingStore.FILE, Context.MODE_PRIVATE),
+            canonicalPrefs = context.getSharedPreferences(com.example.mvpv1.settings.SettingsKeys.PREFS_NAME, Context.MODE_PRIVATE),
+        )
     }
     val phoneMemory = remember(context) {
         (context as? ComponentActivity)?.let { ViewModelProvider(it)[SetupPhoneMemory::class.java] } ?: SetupPhoneMemory()

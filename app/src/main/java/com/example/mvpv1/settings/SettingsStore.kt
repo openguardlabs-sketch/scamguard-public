@@ -13,13 +13,13 @@ import java.time.LocalTime
  */
 internal class SettingsStore(
     private val prefs: SharedPreferences,
-    private val normalizePhone: (String) -> String? = ::basicNormalizePhone,
+    private val normalizePhone: (String) -> String? = ::normalizedPhone,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val fullMessageEnabled: Boolean = false,
 ) {
     constructor(
         context: Context,
-        normalizePhone: (String) -> String? = ::basicNormalizePhone,
+        normalizePhone: (String) -> String? = ::normalizedPhone,
         clock: Clock = Clock.systemDefaultZone(),
         fullMessageEnabled: Boolean = false,
     ) : this(
@@ -142,9 +142,6 @@ internal class SettingsStore(
 
     private companion object {
         const val MINUTES_PER_DAY = 24 * 60
-        val BASIC_PHONE = Regex("^[+]?[0-9]{8,15}$")
-
-        fun basicNormalizePhone(raw: String): String? = raw.trim().takeIf { BASIC_PHONE.matches(it) }
 
         fun sanitizeDogName(raw: String): String? {
             val cleaned = buildString(raw.length) {
