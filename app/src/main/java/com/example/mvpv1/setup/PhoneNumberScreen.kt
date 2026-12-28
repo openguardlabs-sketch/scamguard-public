@@ -65,9 +65,8 @@ internal fun Flow.PhoneNumberScreen(actions: SetupActions) {
         }
     }
     val personName = stringResource(people.getOrElse(draft.relationship) { R.string.setup_other })
-    var rejectedPaste by remember { mutableStateOf(false) }
     val check = remember(draft.phone) { validatePhone(draft.phone) }
-    val canContinue = check.isValid && !rejectedPaste
+    val canContinue = check.isValid && !phoneRejectedPaste
     val bottomPad = if (isScrollable) 96.dp else 24.dp
 
     Column(Modifier.fillMaxSize()) {
@@ -84,18 +83,18 @@ internal fun Flow.PhoneNumberScreen(actions: SetupActions) {
                         PhoneInputCard(
                             value = draft.phone,
                             check = check,
-                            rejectedPaste = rejectedPaste,
+                            rejectedPaste = phoneRejectedPaste,
                             onValueChange = { raw ->
                                 val filtered = filterPhoneDigits(raw)
                                 if (filtered == null) {
-                                    rejectedPaste = true
+                                    phoneRejectedPaste = true
                                 } else {
-                                    rejectedPaste = false
+                                    phoneRejectedPaste = false
                                     draft = draft.copy(phone = filtered)
                                 }
                             },
                             onClear = {
-                                rejectedPaste = false
+                                phoneRejectedPaste = false
                                 draft = draft.copy(phone = "")
                             }
                         )
@@ -104,7 +103,7 @@ internal fun Flow.PhoneNumberScreen(actions: SetupActions) {
                     PhoneBottomActions(
                         nextEnabled = canContinue,
                         onNext = { tryNavigate(Page.Phone) { page = Page.Notify } },
-                        onSkip = { tryNavigate(Page.Phone) { rejectedPaste = false; draft = draft.copy(phone = ""); page = Page.Notify } }
+                        onSkip = { tryNavigate(Page.Phone) { phoneRejectedPaste = false; draft = draft.copy(phone = ""); page = Page.Notify } }
                     )
                 }
             }

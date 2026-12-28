@@ -2,7 +2,6 @@ package com.example.mvpv1.setup
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +38,7 @@ internal fun Flow.Caregiver(actions: SetupActions, finish: () -> Unit) {
     Action(R.string.setup_permissions, primary = false) { tryNavigate(Page.Care) { page = Page.Access } }
     Note(R.string.setup_battery)
     if (draft.apps == 0 || draft.relationship < 0) Body(R.string.setup_optional)
-    Action(R.string.setup_finish, enabled = hasValidPhone(), click = finish)
+    Action(R.string.setup_finish, enabled = hasValidPhone() && !phoneRejectedPaste, click = finish)
 }
 
 @Composable

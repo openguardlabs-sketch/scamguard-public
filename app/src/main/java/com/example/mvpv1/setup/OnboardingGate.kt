@@ -70,6 +70,7 @@ internal class Flow(
     var page by mutableStateOf(start)
     var choseSize by mutableStateOf(sized)
     var message by mutableIntStateOf(initialMessage)
+    var phoneRejectedPaste by mutableStateOf(false)
     private var lastNavMs: Long = 0L
 
     private fun previousRolePage() = if (choseSize) Page.Size else Page.Welcome
@@ -77,6 +78,7 @@ internal class Flow(
     fun selectRelationship(index: Int) {
         if (draft.relationship != index) {
             // Clear contact details when switching trusted person so alerts never go to the previous contact.
+            phoneRejectedPaste = false
             draft = draft.copy(relationship = index, phone = "", notify = false)
         }
     }
@@ -171,6 +173,7 @@ internal fun OnboardingGate(home: @Composable () -> Unit) {
             complete = true
             val finalDraft = flow.draft
             phoneMemory.phone = ""
+            flow.phoneRejectedPaste = false
             flow.message = 0
             flow.draft = Draft(tier = finalDraft.tier)
             store.finish(finalDraft)
@@ -184,6 +187,7 @@ internal fun OnboardingGate(home: @Composable () -> Unit) {
 @Composable
 private fun Flow.Setup(rawSystemScale: Float, finish: () -> Unit) {
     val actions = rememberSetupActions { message = it }
+    val careScroll = rememberScrollState()
     BackHandler(page != Page.Welcome) { back() }
     val activeTitle = stringResource(page.titleRes)
     val finishOrWarn = {
@@ -205,7 +209,7 @@ private fun Flow.Setup(rawSystemScale: Float, finish: () -> Unit) {
                 Page.Notify -> NotifyFamilyScreen()
                 Page.Method -> ContactMethodScreen(actions)
                 Page.Access -> NotificationAccessScreen(actions, finishOrWarn)
-                Page.Care -> CaregiverHost(actions, finishOrWarn)
+                Page.Care -> CaregiverHost(careScroll, actions, finishOrWarn)
             }
         }
     }
@@ -224,10 +228,10 @@ private fun Flow.Navigation() {
 }
 
 @Composable
-private fun Flow.CaregiverHost(actions: SetupActions, finishOrWarn: () -> Unit) {
+private fun Flow.CaregiverHost(scroll: androidx.compose.foundation.ScrollState, actions: SetupActions, finishOrWarn: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Caregiver(actions, finishOrWarn)
     }

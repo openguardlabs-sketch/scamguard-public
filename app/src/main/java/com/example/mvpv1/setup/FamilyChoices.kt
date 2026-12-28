@@ -28,7 +28,7 @@ internal fun Flow.ContactOptions() {
 internal fun Flow.Practice(actions: SetupActions, label: Int) {
     Note(R.string.setup_sample)
     Body(R.string.setup_review)
-    Action(label, enabled = hasValidPhone()) {
+    Action(label, enabled = hasValidPhone() && !phoneRejectedPaste) {
         actions.practice(draft.contact, normalizedPhone(draft.phone).orEmpty())
     }
 }

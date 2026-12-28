@@ -5,10 +5,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -69,17 +65,16 @@ private val elderPhoneErrors = mapOf(
 
 @Composable
 internal fun Flow.PhoneField() {
-    var rejectedPaste by remember { mutableStateOf(false) }
     val check = validatePhone(draft.phone)
-    val errRes = if (rejectedPaste) R.string.setup_phone_rejected_paste else elderPhoneErrors[check.issue]
+    val errRes = if (phoneRejectedPaste) R.string.setup_phone_rejected_paste else elderPhoneErrors[check.issue]
     OutlinedTextField(
         value = draft.phone,
         onValueChange = { raw ->
             val filtered = filterPhoneDigits(raw)
             if (filtered == null) {
-                rejectedPaste = true
+                phoneRejectedPaste = true
             } else {
-                rejectedPaste = false
+                phoneRejectedPaste = false
                 draft = draft.copy(phone = filtered)
             }
         },
@@ -87,6 +82,13 @@ internal fun Flow.PhoneField() {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         label = { Text(stringResource(R.string.setup_phone)) },
         placeholder = { Text(stringResource(R.string.setup_example)) },
+        trailingIcon = {
+            if (draft.phone.isNotEmpty() || phoneRejectedPaste) {
+                TextButton(onClick = { phoneRejectedPaste = false; draft = draft.copy(phone = "") }) {
+                    Text(stringResource(R.string.setup_apps_clear))
+                }
+            }
+        },
         textStyle = MaterialTheme.typography.titleLarge
     )
     if (errRes != null) Body(errRes)
