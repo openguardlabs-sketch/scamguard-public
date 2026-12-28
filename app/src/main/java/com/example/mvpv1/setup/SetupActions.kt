@@ -17,14 +17,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.mvpv1.R
 
-// Enable with the POST_NOTIFICATIONS manifest declaration in the permissions step.
-private const val POST_DECLARED = false
+// POST_NOTIFICATIONS is declared in AndroidManifest.xml (Step 7).
+private const val POST_DECLARED = true
 private const val LISTENER = "com.example.mvpv1.capture.ScamNotificationListenerService"
 private const val LINE_PACKAGE = "jp.naver.line.android"
 private const val SMS_BODY = "sms_body"
@@ -58,19 +59,10 @@ internal fun rememberSetupActions(onError: (Int) -> Unit): SetupActions {
     val context = LocalContext.current
     var grants by remember(context) { mutableStateOf(context.grants()) }
     var launching by remember { mutableStateOf(false) }
+    var askedPostOnce by rememberSaveable { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         grants = context.grants()
         launching = false
-    }
-    val post = rememberLauncherForActivityResult(RequestPermission()) {
-        grants = context.grants()
-    }
-    val access = rememberLauncherForActivityResult(StartActivityForResult()) {
-        // Settings result codes do not indicate which toggles changed.
-        launching = false
-        grants = context.grants()
-        if (!POST_DECLARED) return@rememberLauncherForActivityResult onError(R.string.setup_no_post)
-        if (grants.listener && !grants.posting) launchSafely(onError) { post.launch(POST_NOTIFICATIONS) }
     }
     val guardedOpen: (() -> Intent) -> Boolean = { build ->
         if (launching) false else {
@@ -80,12 +72,34 @@ internal fun rememberSetupActions(onError: (Int) -> Unit): SetupActions {
             ok
         }
     }
+    val post = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        grants = context.grants()
+        if (!granted) onError(R.string.setup_no_post)
+    }
+    val requestOrOpenAppNotifications: () -> Unit = {
+        val runtimeGranted = context.checkSelfPermission(POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (runtimeGranted || askedPostOnce) {
+            guardedOpen { Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName) }
+        } else {
+            askedPostOnce = true
+            launchSafely(onError) { post.launch(POST_NOTIFICATIONS) }
+        }
+    }
+    val access = rememberLauncherForActivityResult(StartActivityForResult()) {
+        // Settings result codes do not indicate which toggles changed.
+        launching = false
+        grants = context.grants()
+        if (!POST_DECLARED) return@rememberLauncherForActivityResult onError(R.string.setup_no_post)
+        if (grants.listener && !grants.posting) requestOrOpenAppNotifications()
+    }
     return SetupActions(
         grants.listener, grants.posting,
         dial = { guardedOpen { Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null)) } },
         practice = { app, phone -> guardedOpen { context.greeting(app, phone) } },
         consent = {
-            if (!launching) {
+            if (grants.listener && !grants.posting && POST_DECLARED) {
+                requestOrOpenAppNotifications()
+            } else if (!launching) {
                 launching = true
                 if (!launchSafely(onError) { access.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) launching = false
             }
