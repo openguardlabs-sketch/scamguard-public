@@ -84,7 +84,7 @@ private fun HomeHeader(status: ProtectionVisualState, onSettingsHold: () -> Unit
             ProtectionStatusIcon(status, size = 24.dp)
             Text(stringResource(R.string.app_name), color = ProtectionGreen, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
-        SunHitTarget(onSettingsHold, stringResource(R.string.settings_title))
+        SunHitTarget(onSettingsHold, stringResource(R.string.sun_cd_hold))
     }
 }
 

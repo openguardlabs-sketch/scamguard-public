@@ -36,7 +36,7 @@ private const val RING_REVEAL_THRESHOLD = 0.16f
 
 /**
  * Visible hanko-seal header button (matches plans/scamguard_home_v5.html) enforcing a strict
- * single-pointer, frame-delta-capped 5-second hold. TODO(step 8): gate via AdminGate.
+ * single-pointer, frame-delta-capped 5-second hold routed through `AdminGate`.
  */
 @Composable
 internal fun SunHitTarget(onAdminUnlock: () -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
