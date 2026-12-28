@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.mvpv1.setup.OnboardingGate
 import com.example.mvpv1.ui.home.HomeAction
 import com.example.mvpv1.ui.home.HomeScreen
 import com.example.mvpv1.ui.home.HomeUiState
@@ -36,7 +37,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
-        setContent { MvpV1Theme { HomeRoute() } }
+        setContent { MvpV1Theme { OnboardingGate { HomeRoute() } } }
     }
 }
 
