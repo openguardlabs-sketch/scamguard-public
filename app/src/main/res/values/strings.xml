@@ -206,7 +206,7 @@
     <string name="settings_share_scope">ご家族と共有する内容</string>
     <string name="settings_share_metadata_only">お知らせのみ（本文は共有しません）</string>
     <string name="settings_stored_info">保存される情報</string>
-    <string name="settings_stored_summary">端末に保存するのは、件数・日時・設定のみです。メッセージの本文はメモリ上のみで、毎日0時に消去されます。</string>
+    <string name="settings_stored_summary">端末に保存するのは、件数・日時・設定のみです。メッセージの本文はアプリを閉じると消え、日付が変わった時点で利用できなくなります。</string>
     <string name="settings_return_home">ホームに戻る</string>
     <string name="settings_save">保存する</string>
     <string name="settings_cancel">変更をやめる</string>
@@ -215,10 +215,19 @@
     <string name="settings_replace_phone_notice">登録済みの番号（%1$s）を変更しようとしています。電話で頼まれた変更ではないか、ご確認ください。</string>
     <string name="settings_special_number_notice">フリーダイヤル・有料案内・国際番号の形式です。ご家族の番号かもう一度ご確認ください。</string>
     <string name="settings_relationship_change_notice">相談する人を変更すると、安全のため登録済みの電話番号と家族通知の設定がリセットされます。</string>
+    <string name="settings_relationship_confirm_title">相談する人を変更しますか？</string>
+    <string name="settings_relationship_confirm_body">変更すると、安全のため登録済みの電話番号と家族通知の設定がリセットされます。</string>
+    <string name="settings_relationship_confirm_yes">変更する</string>
+    <string name="settings_notify_need_phone">先に電話番号を登録してください</string>
+    <string name="settings_dog_limit">12文字以内で入力してください。</string>
     <string name="settings_hour_label">時</string>
     <string name="settings_minute_label">分</string>
     <string name="settings_minus">－</string>
     <string name="settings_plus">＋</string>
+    <string name="settings_hour_minus_cd">時を1時間減らす</string>
+    <string name="settings_hour_plus_cd">時を1時間増やす</string>
+    <string name="settings_minute_minus_cd">分を15分減らす</string>
+    <string name="settings_minute_plus_cd">分を15分増やす</string>
     <string name="settings_number_updated">最終更新：%1$s</string>
     <string name="family_number_not_set_title">ご家族の番号が未設定です</string>
     <string name="family_number_not_set_body">まだ電話番号が登録されていません。電話帳から、いつもの番号に電話してください。あとでご家族に番号の登録をお願いしましょう。</string>
@@ -236,12 +245,13 @@
     <string name="family_msg_general">相談したいことがあります。時間のあるときに電話をください。</string>
     <string name="family_confirm_sent_title">送信できましたか？</string>
     <string name="family_confirm_sent_body">ご家族にメッセージを送りましたか？</string>
+    <string name="family_confirm_sent_body_app">%1$sのメッセージをご家族に送りましたか？</string>
     <string name="family_sent_yes">送りました</string>
     <string name="family_sent_no">まだ送っていません</string>
     <string name="family_app_unavailable_title">アプリを開けませんでした</string>
     <string name="family_app_unavailable_body">選択した連絡アプリを開けませんでした。別の方法で連絡することもできます。</string>
+    <string name="family_dial_unavailable_body">電話アプリを開けませんでした。いつもの方法でご家族に連絡してください。</string>
     <string name="family_try_sms">SMSを使う</string>
     <string name="family_contact_title">ご家族に連絡する</string>
-    <string name="sun_hold_hint">5秒間長押し</string>
     <string name="sun_cd_hold">詳細設定。5秒間長押しすると開きます。</string>
 </resources>

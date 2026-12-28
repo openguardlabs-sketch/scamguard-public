@@ -66,6 +66,49 @@ internal class SettingsMigrationTest {
         assertFalse(target.all.toString().contains("SECRET"))
     }
 
+    @Test fun migrationRetiresLegacyPhoneAndAlreadyMigratedCleanupRemovesIt() {
+        val target = MigrationPrefs()
+        val legacy = MigrationPrefs().apply {
+            edit().putBoolean("completed", true).putString("phone", "09012345678").putBoolean("notify_family", true).apply()
+        }
+        assertTrue(SettingsMigration.migrateIfNeeded(target, legacy))
+        assertFalse(legacy.contains("phone"))
+
+        // Even if schema version is lost later, legacy phone cannot resurrect.
+        target.edit().putInt(SettingsKeys.SCHEMA_VERSION, 0).apply()
+        SettingsMigration.migrateIfNeeded(target, legacy)
+        assertNull(SettingsStore(target).family().phone)
+    }
+
+    @Test fun malformedLegacyPhoneDisablesNotifyOnMigration() {
+        val target = MigrationPrefs()
+        val legacy = MigrationPrefs().apply {
+            edit().putBoolean("completed", true).putString("phone", "bad").putBoolean("notify_family", true).apply()
+        }
+        assertTrue(SettingsMigration.migrateIfNeeded(target, legacy))
+        assertFalse(SettingsStore(target).family().notifyFamily)
+    }
+
+    @Test fun onboardingStoreCanonicalPathWritesTimestampOmitsLegacyPhoneAndBlocksStaleOverwrite() {
+        val legacy = MigrationPrefs()
+        val canonical = MigrationPrefs()
+        val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-12-29T02:00:00Z"), java.time.ZoneId.of("Asia/Tokyo"))
+        val firstSession = com.example.mvpv1.setup.OnboardingStore(legacy, canonical, clock)
+        val staleSession = com.example.mvpv1.setup.OnboardingStore(legacy, canonical, clock)
+
+        firstSession.finish(com.example.mvpv1.setup.Draft(tier = 1, relationship = 2, phone = "09012345678", notify = true, contact = 2))
+        assertFalse(legacy.contains("phone"))
+        val store = SettingsStore(canonical, clock = clock)
+        assertEquals(clock.millis(), store.numberUpdatedAtEpochMs())
+        assertEquals(ContactApp.WHATSAPP, store.family().preferredApp)
+
+        // Update contact in Settings, then finish stale second session; Settings must stay intact.
+        store.saveFamily(store.family().copy(phone = "08011112222"))
+        staleSession.finish(com.example.mvpv1.setup.Draft(tier = 0, relationship = 1, phone = "07099998888", notify = false, contact = 0))
+        assertEquals("08011112222", store.family().phone)
+        assertEquals(ContactApp.WHATSAPP, store.family().preferredApp)
+    }
+
     @Test fun maskedPhoneAndSpecialPrefixHelpersWork() {
         assertNull(maskedPhoneDisplay(null))
         assertEquals("•••• 5678", maskedPhoneDisplay("09012345678"))
@@ -97,7 +140,7 @@ private class MigrationPrefs : SharedPreferences, SharedPreferences.Editor {
 
     override fun clear(): SharedPreferences.Editor = error("Unexpected clear")
     override fun commit(): Boolean = error("Unexpected commit")
-    override fun remove(key: String): SharedPreferences.Editor = error("Unexpected remove")
+    override fun remove(key: String): SharedPreferences.Editor = apply { pending[key] = null }
     override fun putFloat(key: String, value: Float): SharedPreferences.Editor = error("Unexpected float")
     override fun putStringSet(key: String, values: Set<String>?): SharedPreferences.Editor = error("Unexpected set")
     override fun getBoolean(key: String, fallback: Boolean): Boolean = error("Unexpected read")

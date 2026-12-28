@@ -133,6 +133,29 @@ internal class SettingsStoreTest {
         assertEquals(0, store.fontScaleTier())
     }
 
+    @Test fun unsetRelationshipWithPhoneResetsPhoneAndNotifyWhenAssigned() {
+        store.saveFamily(FamilySettings("09012345678", FamilySettings.UNSET_RELATIONSHIP, ContactApp.LINE, notifyFamily = true))
+        assertTrue(store.family().hasNumber())
+        assertTrue(store.family().notifyFamily)
+
+        store.saveFamily(FamilySettings("09012345678", 2, ContactApp.LINE, notifyFamily = true))
+        assertNull(store.family().phone)
+        assertFalse(store.family().notifyFamily)
+        assertEquals(2, store.family().relationship)
+    }
+
+    @Test fun clearingPhoneForcesNotifyFamilyOff() {
+        store.saveFamily(FamilySettings("09012345678", 2, ContactApp.LINE, notifyFamily = true))
+        store.saveFamily(store.family().copy(phone = null, notifyFamily = true))
+        assertNull(store.family().phone)
+        assertFalse(store.family().notifyFamily)
+    }
+
+    @Test fun dogNamePreservesZwjEmojiAndStripsLineSeparators() {
+        store.setDogName("🐕\u200D🦺\u2028\u2029")
+        assertEquals("🐕\u200D🦺", store.dogName())
+    }
+
     @Test fun contactAppIdsRemainStableAndDefaultToLine() {
         assertEquals(ContactApp.LINE, ContactApp.fromStoredId(0))
         assertEquals(ContactApp.SMS, ContactApp.fromStoredId(1))

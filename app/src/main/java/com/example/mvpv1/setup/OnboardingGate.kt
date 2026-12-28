@@ -146,7 +146,7 @@ private val flowSaver = listSaver<Flow, Any>(
 
 /** Keeps the chosen scale safely capped over the system preference on both routes. */
 @Composable
-internal fun OnboardingGate(home: @Composable () -> Unit) {
+internal fun OnboardingGate(home: @Composable (onFontTierChanged: (Int) -> Unit) -> Unit) {
     val context = LocalContext.current
     val store = remember {
         OnboardingStore(
@@ -158,6 +158,7 @@ internal fun OnboardingGate(home: @Composable () -> Unit) {
         (context as? ComponentActivity)?.let { ViewModelProvider(it)[SetupPhoneMemory::class.java] } ?: SetupPhoneMemory()
     }
     var complete by remember { mutableStateOf(store.isCompleted()) }
+    var activeTier by remember { mutableIntStateOf(store.tier()) }
     val flow = rememberSaveable(saver = flowSaver) { Flow(Draft(tier = store.tier())) }
     LaunchedEffect(flow) {
         if (flow.draft.phone.isEmpty() && phoneMemory.phone.isNotEmpty()) {
@@ -170,11 +171,13 @@ internal fun OnboardingGate(home: @Composable () -> Unit) {
     LaunchedEffect(flow.draft.phone) { phoneMemory.phone = flow.draft.phone }
     val density = LocalDensity.current
     val rawSystemScale = density.fontScale
-    val scale = (rawSystemScale * fontScale(flow.draft.tier)).coerceAtMost(2f)
+    val effectiveTier = if (complete) activeTier else flow.draft.tier
+    val scale = (rawSystemScale * fontScale(effectiveTier)).coerceAtMost(2f)
     val finish = {
         if (!complete) {
             complete = true
             val finalDraft = flow.draft
+            activeTier = finalDraft.tier
             phoneMemory.phone = ""
             flow.phoneRejectedPaste = false
             flow.message = 0
@@ -183,7 +186,7 @@ internal fun OnboardingGate(home: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
-        if (complete) home() else flow.Setup(rawSystemScale, finish)
+        if (complete) home { tier -> activeTier = tier } else flow.Setup(rawSystemScale, finish)
     }
 }
 

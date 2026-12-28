@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.mvpv1.R
+import com.example.mvpv1.ui.theme.ProtectDialogWindow
 import com.example.mvpv1.ui.theme.ProtectionGreen
 import com.example.mvpv1.ui.theme.PureWhite
 
@@ -30,7 +31,7 @@ internal fun FamilyContactSheet(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.family_contact_title)) },
+        title = { ProtectDialogWindow(); Text(stringResource(R.string.family_contact_title)) },
         text = {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),

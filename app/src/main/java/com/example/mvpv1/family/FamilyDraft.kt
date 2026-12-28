@@ -17,14 +17,6 @@ internal data class FamilyContact(
     }
 }
 
-/** Fixed metadata-only message kinds; raw message text never enters `family/`. */
-internal sealed class FamilyDraft {
-    data class Suspicious(val appLabel: String) : FamilyDraft()
-    data class Dangerous(val appLabel: String) : FamilyDraft()
-    data object MissingCard : FamilyDraft()
-    data object GeneralHome : FamilyDraft()
-}
-
 /** Pure-Kotlin description of an outbound dial/message intent (easy to unit test on JVM). */
 internal data class LaunchSpec(
     val action: String,

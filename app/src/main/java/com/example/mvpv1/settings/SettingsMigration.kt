@@ -18,10 +18,14 @@ internal object SettingsMigration {
     private const val LEGACY_NOTIFY = "notify_family"
     private const val LEGACY_PHONE = "phone"
 
-    /** Imports finalized legacy onboarding values once; returns true if a migration write ran. */
+    /** Imports finalized legacy onboarding values once and retires legacy phone; returns true if a migration write ran. */
     fun migrateIfNeeded(target: SharedPreferences, legacy: SharedPreferences): Boolean {
         val currentVersion = (target.all[SettingsKeys.SCHEMA_VERSION] as? Int) ?: 0
-        if (currentVersion >= SettingsKeys.CURRENT_SCHEMA_VERSION) return false
+        if (currentVersion >= SettingsKeys.CURRENT_SCHEMA_VERSION) {
+            // Retire any lingering legacy phone number so deleted contacts can never resurrect.
+            if (legacy.contains(LEGACY_PHONE)) legacy.edit().remove(LEGACY_PHONE).apply()
+            return false
+        }
         val legacyAll = legacy.all
         if (legacyAll[LEGACY_COMPLETED] != true) return false
         val rawPhone = legacyAll[LEGACY_PHONE] as? String
@@ -32,7 +36,7 @@ internal object SettingsMigration {
         val contact = ContactApp.fromStoredId(legacyAll[LEGACY_CONTACT] as? Int).storedId
         val apps = ((legacyAll[LEGACY_APPS] as? Int) ?: 0) and SettingsKeys.WATCH_APPS_MASK
         val role = legacyAll[LEGACY_ROLE] == true
-        val notify = legacyAll[LEGACY_NOTIFY] == true
+        val notify = cleanPhone != null && legacyAll[LEGACY_NOTIFY] == true
         target.edit()
             .putInt(SettingsKeys.SCHEMA_VERSION, SettingsKeys.CURRENT_SCHEMA_VERSION)
             .putBoolean(SettingsKeys.SETUP_COMPLETED, true)
@@ -45,6 +49,7 @@ internal object SettingsMigration {
             .putBoolean(SettingsKeys.SHARE_FULL_MESSAGE, false)
             .putString(SettingsKeys.FAMILY_PHONE, cleanPhone)
             .apply()
+        if (legacy.contains(LEGACY_PHONE)) legacy.edit().remove(LEGACY_PHONE).apply()
         return true
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -11,10 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mvpv1.R
@@ -83,13 +83,15 @@ internal fun AdvancedSettingsScreen(
             )
             SettingsRow(
                 label = stringResource(R.string.settings_contact_method),
-                value = appLabels.firstOrNull { it.first == state.family.preferredApp.storedId }?.second ?: "LINE",
+                value = appLabels.firstOrNull { it.first == state.family.preferredApp.storedId }?.second
+                    ?: stringResource(R.string.setup_line),
                 onClick = { dialog = SettingsDialog.CONTACT_APP },
             )
             ToggleRow(
                 label = stringResource(R.string.settings_notify_family),
-                sub = stringResource(R.string.settings_notify_sub),
+                sub = stringResource(if (state.family.hasNumber()) R.string.settings_notify_sub else R.string.settings_notify_need_phone),
                 checked = state.family.notifyFamily,
+                enabled = state.family.hasNumber(),
                 onToggle = { onSaveFamily(state.family.copy(notifyFamily = !state.family.notifyFamily)) },
             )
         }
@@ -180,7 +182,18 @@ private fun ActiveSettingsDialog(
     onSaveFontTier: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var pendingRelationship by remember { mutableStateOf<Int?>(null) }
     val silenceOptions = SettingsKeys.SILENCE_WINDOW_OPTIONS.sorted().map { it to stringResource(R.string.settings_hours_format, it) }
+    pendingRelationship?.let { newId ->
+        ConfirmActionDialog(
+            titleRes = R.string.settings_relationship_confirm_title,
+            textRes = R.string.settings_relationship_confirm_body,
+            confirmRes = R.string.settings_relationship_confirm_yes,
+            onConfirm = { pendingRelationship = null; onSaveFamily(state.family.copy(relationship = newId)) },
+            onCancel = { pendingRelationship = null },
+        )
+        return
+    }
     when (dialog) {
         SettingsDialog.NONE -> Unit
         SettingsDialog.PHONE -> PhoneEditDialog(state.family.phone, { onSaveFamily(state.family.copy(phone = it)) }, onDismiss)
@@ -189,7 +202,11 @@ private fun ActiveSettingsDialog(
         SettingsDialog.RELATIONSHIP -> ChoiceDialog(
             stringResource(R.string.settings_relationship), relLabels, state.family.relationship,
             note = if (state.family.hasNumber()) stringResource(R.string.settings_relationship_change_notice) else null,
-            onSelect = { onSaveFamily(state.family.copy(relationship = it)) }, onDismiss = onDismiss,
+            onSelect = { id ->
+                if (id != state.family.relationship && state.family.hasNumber()) pendingRelationship = id
+                else onSaveFamily(state.family.copy(relationship = id))
+            },
+            onDismiss = onDismiss,
         )
         SettingsDialog.CONTACT_APP -> ChoiceDialog(
             stringResource(R.string.settings_contact_method), appLabels, state.family.preferredApp.storedId,
@@ -250,25 +267,23 @@ private fun SettingsRow(label: String, value: String, sub: String? = null, onCli
 }
 
 @Composable
-private fun ToggleRow(label: String, sub: String, checked: Boolean, onToggle: () -> Unit) {
-    Surface(
-        onClick = onToggle,
-        color = BubbleCream,
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .semantics { toggleableState = if (checked) ToggleableState.On else ToggleableState.Off },
+private fun ToggleRow(label: String, sub: String, checked: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = { onToggle() })
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(label, color = BubbleInkTitle, fontWeight = FontWeight.Bold)
-                Text(sub, color = BubbleInkSub, style = Typography.bodyMedium)
-            }
-            Text(
-                stringResource(if (checked) R.string.settings_toggle_on else R.string.settings_toggle_off),
-                color = if (checked) ProtectionGreen else BubbleInkSub,
-                fontWeight = FontWeight.Bold,
-            )
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label, color = if (enabled) BubbleInkTitle else BubbleInkSub, fontWeight = FontWeight.Bold)
+            Text(sub, color = BubbleInkSub, style = Typography.bodyMedium)
         }
+        Text(
+            stringResource(if (checked) R.string.settings_toggle_on else R.string.settings_toggle_off),
+            color = if (checked && enabled) ProtectionGreen else BubbleInkSub,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

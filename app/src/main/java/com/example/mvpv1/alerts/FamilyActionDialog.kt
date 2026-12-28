@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mvpv1.R
 import com.example.mvpv1.family.FamilyContact
 import com.example.mvpv1.ui.theme.BubbleInkSub
+import com.example.mvpv1.ui.theme.ProtectDialogWindow
 
 /** Active dialog shown above [ScamWarningScreen] for family actions. */
 internal enum class FamilyDialog {
@@ -25,11 +26,15 @@ internal enum class FamilyDialog {
     CONFIRM_SENT,
 }
 
+internal enum class FailedFamilyAction { NONE, DIAL, MESSAGE }
+
 @Composable
 internal fun FamilyActionDialog(
     dialog: FamilyDialog,
     methodId: Int,
+    failedAction: FailedFamilyAction,
     draftPreview: String,
+    confirmAppLabel: String?,
     onConfirmShare: () -> Unit,
     onRetrySms: () -> Unit,
     onCallInstead: () -> Unit,
@@ -51,12 +56,14 @@ internal fun FamilyActionDialog(
             onDismiss = onDismiss,
         )
         FamilyDialog.APP_UNAVAILABLE -> AppUnavailableDialog(
-            showSmsFallback = methodId != FamilyContact.METHOD_SMS,
+            failedAction = failedAction,
+            showSmsFallback = failedAction == FailedFamilyAction.MESSAGE && methodId != FamilyContact.METHOD_SMS,
             onRetrySms = onRetrySms,
             onCallInstead = onCallInstead,
             onDismiss = onDismiss,
         )
         FamilyDialog.CONFIRM_SENT -> ConfirmSentDialog(
+            appLabel = confirmAppLabel,
             onYes = onConfirmSentYes,
             onNo = onConfirmSentNo,
         )
@@ -67,7 +74,7 @@ internal fun FamilyActionDialog(
 private fun SimpleInfoDialog(titleRes: Int, bodyRes: Int, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(titleRes)) },
+        title = { ProtectDialogWindow(); Text(stringResource(titleRes)) },
         text = { Text(stringResource(bodyRes), Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -87,7 +94,7 @@ private fun ReviewShareDialog(methodId: Int, draftPreview: String, onOpen: () ->
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.family_share_title)) },
+        title = { ProtectDialogWindow(); Text(stringResource(R.string.family_share_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(guideRes))
@@ -110,14 +117,23 @@ private fun ReviewShareDialog(methodId: Int, draftPreview: String, onOpen: () ->
 
 @Composable
 private fun AppUnavailableDialog(
+    failedAction: FailedFamilyAction,
     showSmsFallback: Boolean,
     onRetrySms: () -> Unit,
     onCallInstead: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    if (failedAction == FailedFamilyAction.DIAL) {
+        SimpleInfoDialog(
+            titleRes = R.string.family_app_unavailable_title,
+            bodyRes = R.string.family_dial_unavailable_body,
+            onDismiss = onDismiss,
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.family_app_unavailable_title)) },
+        title = { ProtectDialogWindow(); Text(stringResource(R.string.family_app_unavailable_title)) },
         text = { Text(stringResource(R.string.family_app_unavailable_body), Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(
@@ -134,11 +150,16 @@ private fun AppUnavailableDialog(
 }
 
 @Composable
-private fun ConfirmSentDialog(onYes: () -> Unit, onNo: () -> Unit) {
+private fun ConfirmSentDialog(appLabel: String?, onYes: () -> Unit, onNo: () -> Unit) {
+    val body = if (appLabel != null) {
+        stringResource(R.string.family_confirm_sent_body_app, appLabel)
+    } else {
+        stringResource(R.string.family_confirm_sent_body)
+    }
     AlertDialog(
         onDismissRequest = onNo,
-        title = { Text(stringResource(R.string.family_confirm_sent_title)) },
-        text = { Text(stringResource(R.string.family_confirm_sent_body), Modifier.verticalScroll(rememberScrollState())) },
+        title = { ProtectDialogWindow(); Text(stringResource(R.string.family_confirm_sent_title)) },
+        text = { Text(body, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = onYes, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.family_sent_yes))

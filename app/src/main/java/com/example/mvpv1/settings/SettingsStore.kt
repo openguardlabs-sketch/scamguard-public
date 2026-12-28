@@ -55,10 +55,11 @@ internal class SettingsStore(
         val previous = family()
         val safeRelationship = value.relationship.takeIf { it in FamilySettings.VALID_RELATIONSHIPS }
             ?: FamilySettings.UNSET_RELATIONSHIP
-        val relationshipChanged = previous.relationship != FamilySettings.UNSET_RELATIONSHIP &&
-            safeRelationship != previous.relationship
+        val hadContact = previous.hasNumber() || previous.notifyFamily
+        val relationshipChanged = safeRelationship != previous.relationship &&
+            (previous.relationship != FamilySettings.UNSET_RELATIONSHIP || hadContact)
         val cleanPhone = if (relationshipChanged) null else value.phone?.let(normalizePhone)
-        val safeNotify = if (relationshipChanged) false else value.notifyFamily
+        val safeNotify = if (relationshipChanged || cleanPhone == null) false else value.notifyFamily
         val safeShareFull = fullMessageEnabled && safeNotify && cleanPhone != null &&
             cleanPhone == previous.phone && value.shareFullMessage
         val editor = prefs.edit()
@@ -140,17 +141,22 @@ internal class SettingsStore(
     private fun readLong(key: String, fallback: Long): Long = (prefs.all[key] as? Long) ?: fallback
     private fun readString(key: String): String? = prefs.all[key] as? String
 
-    private companion object {
+    internal companion object {
         const val MINUTES_PER_DAY = 24 * 60
 
+        /** Shared dog-name sanitizer so preview and persistence always match. */
         fun sanitizeDogName(raw: String): String? {
             val cleaned = buildString(raw.length) {
                 var i = 0
                 while (i < raw.length) {
                     val cp = raw.codePointAt(i)
                     i += Character.charCount(cp)
-                    val skip = Character.isISOControl(cp) || Character.getType(cp) == Character.FORMAT.toInt()
-                    if (!skip) appendCodePoint(cp)
+                    val type = Character.getType(cp)
+                    // Preserve ZWJ (U+200D) so multi-codepoint emoji like 🐕‍🦺 render identically after saving.
+                    val isFormat = type == Character.FORMAT.toInt() && cp != 0x200D
+                    val isSep = type == Character.LINE_SEPARATOR.toInt() || type == Character.PARAGRAPH_SEPARATOR.toInt()
+                    val isSurrogate = type == Character.SURROGATE.toInt()
+                    if (!Character.isISOControl(cp) && !isFormat && !isSep && !isSurrogate) appendCodePoint(cp)
                 }
             }.trim()
             if (cleaned.isEmpty()) return null

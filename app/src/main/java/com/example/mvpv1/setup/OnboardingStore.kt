@@ -3,8 +3,9 @@ package com.example.mvpv1.setup
 import android.content.SharedPreferences
 import com.example.mvpv1.settings.SettingsKeys
 import java.io.Serializable
+import java.time.Clock
 
-/** Saveable while Android is displaying the dialer or permission settings. */
+/** Holds draft onboarding choices in memory during setup (phone is excluded from savedInstanceState). */
 internal data class Draft(
     val tier: Int = 0,
     val caregiver: Boolean = false,
@@ -35,6 +36,7 @@ internal fun normalizedPhone(input: String): String? =
 internal class OnboardingStore(
     private val prefs: SharedPreferences,
     private val canonicalPrefs: SharedPreferences? = null,
+    private val clock: Clock = Clock.systemDefaultZone(),
 ) {
     internal companion object {
         const val FILE = "scamguard_onboarding"
@@ -56,12 +58,33 @@ internal class OnboardingStore(
             ?: (prefs.all[TIER] as? Int)?.takeIf { it in scales.indices } ?: 0
 
     internal fun finish(draft: Draft) {
+        // Guard against stale second onboarding sessions overwriting newer canonical settings.
+        if (canonicalPrefs != null && isCompleted()) return
         val safeTier = draft.tier.takeIf { it in scales.indices } ?: 0
         val safeApps = draft.apps and WATCH_APPS_MASK
         val safeRel = draft.relationship.takeIf { it in 0..7 } ?: -1
-        val safeContact = draft.contact.takeIf { it in 0..1 } ?: 0
+        val safeContact = draft.contact.takeIf { it in 0..2 } ?: 0
         val cleanPhone = normalizedPhone(draft.phone)
-        // Reject arbitrary pasted text and clear any stale number when skipped.
+        val safeNotify = cleanPhone != null && draft.notify
+        if (canonicalPrefs != null) {
+            canonicalPrefs.edit()
+                .putInt(SettingsKeys.SCHEMA_VERSION, SettingsKeys.CURRENT_SCHEMA_VERSION)
+                .putInt(SettingsKeys.FONT_SCALE_TIER, safeTier)
+                .putBoolean(SettingsKeys.CAREGIVER_SETUP, draft.caregiver)
+                .putInt(SettingsKeys.WATCHED_APPS, safeApps)
+                .putInt(SettingsKeys.RELATIONSHIP, safeRel)
+                .putInt(SettingsKeys.CONTACT_APP, safeContact)
+                .putBoolean(SettingsKeys.NOTIFY_FAMILY, safeNotify)
+                .putBoolean(SettingsKeys.SHARE_FULL_MESSAGE, false)
+                .putString(SettingsKeys.FAMILY_PHONE, cleanPhone)
+                .putLong(SettingsKeys.NUMBER_UPDATED_AT, if (cleanPhone == null) 0L else clock.millis())
+                .putBoolean(SettingsKeys.SETUP_COMPLETED, true)
+                .apply()
+            // Keep completion flag only in legacy file; never duplicate phone number on disk.
+            prefs.edit().putBoolean(COMPLETED, true).apply()
+            return
+        }
+        // Legacy standalone path (preserves existing single-write OnboardingStoreTest contract).
         prefs.edit()
             .putInt(TIER, safeTier)
             .putBoolean(ROLE, draft.caregiver)
@@ -72,17 +95,5 @@ internal class OnboardingStore(
             .putString(PHONE, cleanPhone)
             .putBoolean(COMPLETED, true)
             .apply()
-        canonicalPrefs?.edit()
-            ?.putInt(SettingsKeys.SCHEMA_VERSION, SettingsKeys.CURRENT_SCHEMA_VERSION)
-            ?.putInt(SettingsKeys.FONT_SCALE_TIER, safeTier)
-            ?.putBoolean(SettingsKeys.CAREGIVER_SETUP, draft.caregiver)
-            ?.putInt(SettingsKeys.WATCHED_APPS, safeApps)
-            ?.putInt(SettingsKeys.RELATIONSHIP, safeRel)
-            ?.putInt(SettingsKeys.CONTACT_APP, safeContact)
-            ?.putBoolean(SettingsKeys.NOTIFY_FAMILY, draft.notify)
-            ?.putBoolean(SettingsKeys.SHARE_FULL_MESSAGE, false)
-            ?.putString(SettingsKeys.FAMILY_PHONE, cleanPhone)
-            ?.putBoolean(SettingsKeys.SETUP_COMPLETED, true)
-            ?.apply()
     }
 }

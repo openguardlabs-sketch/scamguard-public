@@ -2,6 +2,7 @@ package com.example.mvpv1.alerts
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -41,6 +42,7 @@ import com.example.mvpv1.ui.theme.*
 private val BannerShape = RoundedCornerShape(16.dp)
 private val ActionShape = RoundedCornerShape(16.dp)
 private val FONT_TIERS = listOf(1f, 1.2f, 1.4f)
+private const val LAUNCH_GUARD_MS = 600L
 
 private data class WarningView(
     val cardId: String?,
@@ -54,19 +56,21 @@ private data class WarningView(
 class ScamWarningActivity : ComponentActivity() {
     private var activeWarning by mutableStateOf(WarningView(null, null, null, false, 0))
     private var dialog by mutableStateOf(FamilyDialog.NONE)
+    private var failedAction by mutableStateOf(FailedFamilyAction.NONE)
     private var draftPreview by mutableStateOf("")
     private var activeMethodId by mutableIntStateOf(FamilyContact.METHOD_LINE)
     private var fontTier by mutableIntStateOf(0)
-    // Track exact card ID launched for sharing so incoming Warning B never confuses return confirmation.
+    // Track exact UUID launched for sharing so incoming Warning B never deletes the wrong card.
     private var pendingShareCardId: String? = null
     private var awaitingShareReturn = false
-    private var launchingExternal = false
+    private var lastLaunchMs = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         try {
             window.decorView.filterTouchesWhenObscured = true
+            restoreShareState(savedInstanceState)
             resolveIntent(intent)?.let { activeWarning = it } ?: run { finish(); return }
             refreshSettings()
             setContent {
@@ -75,23 +79,20 @@ class ScamWarningActivity : ComponentActivity() {
                     val scale = (density.fontScale * (FONT_TIERS.getOrNull(fontTier) ?: 1f)).coerceAtMost(2f)
                     CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
                         key(activeWarning.cardId) {
-                            ScamWarningScreen(
-                                view = activeWarning,
-                                onCallFamily = ::callFamily,
-                                onMessageFamily = ::openMessageReview,
-                                onAcknowledge = ::acknowledgeCurrent,
-                            )
+                            ScamWarningScreen(activeWarning, ::callFamily, ::openMessageReview, ::acknowledgeCurrent)
                         }
                         FamilyActionDialog(
                             dialog = dialog,
                             methodId = activeMethodId,
+                            failedAction = failedAction,
                             draftPreview = draftPreview,
+                            confirmAppLabel = pendingShareLabel(),
                             onConfirmShare = { launchFamilyMessage(overrideMethod = null) },
                             onRetrySms = { launchFamilyMessage(overrideMethod = FamilyContact.METHOD_SMS) },
-                            onCallInstead = { dialog = FamilyDialog.NONE; callFamily() },
+                            onCallInstead = { dialog = FamilyDialog.NONE; failedAction = FailedFamilyAction.NONE; callFamily() },
                             onConfirmSentYes = ::completeSharedCard,
                             onConfirmSentNo = ::clearPendingShare,
-                            onDismiss = { dialog = FamilyDialog.NONE },
+                            onDismiss = ::dismissDialog,
                         )
                     }
                 }
@@ -102,17 +103,27 @@ class ScamWarningActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Persist canonical UUID + phase only (never draft text or raw message content).
+        pendingShareCardId?.let { outState.putString(STATE_PENDING_CARD_ID, it) }
+        outState.putBoolean(STATE_AWAITING_RETURN, awaitingShareReturn)
+        outState.putBoolean(STATE_CONFIRMING_SENT, dialog == FamilyDialog.CONFIRM_SENT)
+    }
+
     override fun onResume() {
         super.onResume()
-        launchingExternal = false
         try {
             refreshSettings()
             resolveIntent(intent)?.let { activeWarning = it }
-            if (awaitingShareReturn) {
+            if (awaitingShareReturn || dialog == FamilyDialog.CONFIRM_SENT) {
                 awaitingShareReturn = false
                 val targetId = pendingShareCardId
-                val cardStillPresent = targetId != null && app()?.alertStore?.getById(targetId) != null
-                if (cardStillPresent) dialog = FamilyDialog.CONFIRM_SENT else pendingShareCardId = null
+                if (targetId != null && app()?.alertStore?.getById(targetId) != null) {
+                    dialog = FamilyDialog.CONFIRM_SENT
+                } else {
+                    clearPendingShare()
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Warning refresh failed: ${e::class.java.simpleName}")
@@ -125,14 +136,33 @@ class ScamWarningActivity : ComponentActivity() {
             resolveIntent(intent)?.let {
                 setIntent(intent)
                 activeWarning = it
-                if (!awaitingShareReturn) dialog = FamilyDialog.NONE
+                // Preserve an active share return or confirmation for Warning A across Warning B.
+                if (!awaitingShareReturn && dialog != FamilyDialog.CONFIRM_SENT) {
+                    dismissDialog()
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Warning update failed: ${e::class.java.simpleName}")
         }
     }
 
+    private fun restoreShareState(saved: Bundle?) {
+        if (saved == null) return
+        val restoredId = AlertPolicy.validCardId(saved.getString(STATE_PENDING_CARD_ID))
+        if (restoredId != null) {
+            pendingShareCardId = restoredId
+            awaitingShareReturn = saved.getBoolean(STATE_AWAITING_RETURN, false)
+            if (saved.getBoolean(STATE_CONFIRMING_SENT, false)) dialog = FamilyDialog.CONFIRM_SENT
+        }
+    }
+
     private fun app(): ScamGuardApplication? = applicationContext as? ScamGuardApplication
+
+    private fun pendingShareLabel(): String? {
+        val targetId = pendingShareCardId ?: return null
+        val pkg = runCatching { app()?.alertStore?.getById(targetId)?.appPackage }.getOrNull() ?: return null
+        return AlertPolicy.knownAppLabel(pkg)
+    }
 
     private fun refreshSettings() {
         val appRef = app() ?: return
@@ -157,22 +187,25 @@ class ScamWarningActivity : ComponentActivity() {
         )
     }
 
+    private fun canLaunchNow(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastLaunchMs < LAUNCH_GUARD_MS) return false
+        lastLaunchMs = now
+        return true
+    }
+
     private fun callFamily() {
-        if (launchingExternal) return
-        val helper = app()?.familyHelper ?: run { dialog = FamilyDialog.APP_UNAVAILABLE; return }
-        launchingExternal = true
+        if (!canLaunchNow()) return
+        val helper = app()?.familyHelper ?: run { showUnavailable(FailedFamilyAction.DIAL); return }
         when (helper.dial(this)) {
             FamilyResult.OPENED -> Unit
-            FamilyResult.NUMBER_NOT_SET -> { launchingExternal = false; dialog = FamilyDialog.NUMBER_NOT_SET }
-            FamilyResult.APP_UNAVAILABLE, FamilyResult.LAUNCH_FAILED -> {
-                launchingExternal = false
-                dialog = FamilyDialog.APP_UNAVAILABLE
-            }
+            FamilyResult.NUMBER_NOT_SET -> dialog = FamilyDialog.NUMBER_NOT_SET
+            FamilyResult.APP_UNAVAILABLE, FamilyResult.LAUNCH_FAILED -> showUnavailable(FailedFamilyAction.DIAL)
         }
     }
 
     private fun openMessageReview() {
-        val appRef = app() ?: run { dialog = FamilyDialog.APP_UNAVAILABLE; return }
+        val appRef = app() ?: run { showUnavailable(FailedFamilyAction.MESSAGE); return }
         if (!appRef.familyHelper.hasNumber()) {
             dialog = FamilyDialog.NUMBER_NOT_SET
             return
@@ -193,20 +226,32 @@ class ScamWarningActivity : ComponentActivity() {
     }
 
     private fun launchFamilyMessage(overrideMethod: Int?) {
-        if (launchingExternal) return
-        val helper = app()?.familyHelper ?: run { dialog = FamilyDialog.APP_UNAVAILABLE; return }
+        if (!canLaunchNow()) return
+        val helper = app()?.familyHelper ?: run { showUnavailable(FailedFamilyAction.MESSAGE); return }
         val chosen = overrideMethod ?: helper.preferredMethodId()
+        val messageText = draftPreview.ifBlank { buildShareDraft(activeWarning) }
+        draftPreview = messageText
         activeMethodId = chosen
         dialog = FamilyDialog.NONE
-        launchingExternal = true
-        when (helper.message(this, draftPreview, methodOverride = chosen)) {
+        when (helper.message(this, messageText, methodOverride = chosen)) {
             FamilyResult.OPENED -> awaitingShareReturn = pendingShareCardId != null
-            FamilyResult.NUMBER_NOT_SET -> { launchingExternal = false; pendingShareCardId = null; dialog = FamilyDialog.NUMBER_NOT_SET }
-            FamilyResult.APP_UNAVAILABLE, FamilyResult.LAUNCH_FAILED -> {
-                launchingExternal = false
-                dialog = FamilyDialog.APP_UNAVAILABLE
-            }
+            FamilyResult.NUMBER_NOT_SET -> { clearPendingShare(); dialog = FamilyDialog.NUMBER_NOT_SET }
+            FamilyResult.APP_UNAVAILABLE, FamilyResult.LAUNCH_FAILED -> showUnavailable(FailedFamilyAction.MESSAGE)
         }
+    }
+
+    private fun showUnavailable(action: FailedFamilyAction) {
+        failedAction = action
+        dialog = FamilyDialog.APP_UNAVAILABLE
+    }
+
+    private fun dismissDialog() {
+        if (dialog == FamilyDialog.REVIEW_MESSAGE || dialog == FamilyDialog.APP_UNAVAILABLE) {
+            draftPreview = ""
+            if (!awaitingShareReturn) pendingShareCardId = null
+        }
+        failedAction = FailedFamilyAction.NONE
+        dialog = FamilyDialog.NONE
     }
 
     private fun completeSharedCard() {
@@ -219,6 +264,8 @@ class ScamWarningActivity : ComponentActivity() {
     private fun clearPendingShare() {
         pendingShareCardId = null
         awaitingShareReturn = false
+        draftPreview = ""
+        failedAction = FailedFamilyAction.NONE
         dialog = FamilyDialog.NONE
     }
 
@@ -231,6 +278,9 @@ class ScamWarningActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "ScamGuard"
+        const val STATE_PENDING_CARD_ID = "pending_share_card_id"
+        const val STATE_AWAITING_RETURN = "awaiting_share_return"
+        const val STATE_CONFIRMING_SENT = "confirming_sent"
     }
 }
 
@@ -282,7 +332,7 @@ private fun ScamWarningScreen(
 private fun WarningBanner(titleRes: Int, accent: Color) {
     Box(
         Modifier.fillMaxWidth().clip(BannerShape).background(BubbleCream)
-            .border(2.dp, accent, BannerShape).padding(horizontal = 18.dp, vertical = 18.dp)
+            .border(2.dp, accent, BannerShape).padding(horizontal = 18.dp, vertical = 18.dp),
     ) {
         Text(
             stringResource(titleRes),
@@ -290,7 +340,7 @@ private fun WarningBanner(titleRes: Int, accent: Color) {
             color = accent,
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = 36.sp
+            lineHeight = 36.sp,
         )
     }
 }
@@ -302,14 +352,14 @@ private fun FamilyButton(labelRes: Int, primary: Boolean, onClick: () -> Unit) {
         shape = ActionShape,
         color = if (primary) ProtectionGreen else BubbleCream,
         border = if (primary) null else BorderStroke(2.dp, ProtectionGreen),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { role = Role.Button }
+        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { role = Role.Button },
     ) {
         Box(Modifier.padding(14.dp), contentAlignment = Alignment.Center) {
             Text(
                 stringResource(labelRes),
                 color = if (primary) PureWhite else ProtectionGreen,
                 style = Typography.titleLarge,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
         }
     }
