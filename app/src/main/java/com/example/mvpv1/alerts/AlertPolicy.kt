@@ -17,12 +17,27 @@ internal object AlertPolicy {
         "com.google.android.apps.messaging" to "SMS",
         "com.android.mms" to "SMS",
         "com.samsung.android.messaging" to "SMS",
+        "com.nttdocomo.android.msg" to "+メッセージ",
+        "com.kddi.android.cmail" to "+メッセージ",
+        "jp.softbank.mb.plusmessage" to "+メッセージ",
+        "com.google.android.gm" to "Gmail",
+        "jp.co.yahoo.android.ymail" to "Yahoo!メール",
+        "jp.co.nttdocomo.carriermail" to "ドコモメール",
+        "com.nttdocomo.android.docomomail" to "ドコモメール",
+        "com.kddi.android.aumail" to "auメール",
+        "jp.softbank.mb.mail" to "ソフトバンクメール",
+        "jp.co.yahoo.android.ymobile.mail" to "Y!mobileメール",
+        "jp.co.rakuten.android.mailer" to "楽天メール",
+        "com.microsoft.office.outlook" to "Outlook",
+        "com.instagram.android" to "Instagram",
+        "com.twitter.android" to "X",
         "com.facebook.orca" to "Messenger",
         "com.whatsapp" to "WhatsApp",
         "com.whatsapp.w4b" to "WhatsApp Business",
         "org.telegram.messenger" to "Telegram",
+        "com.discord" to "Discord",
+        "com.tencent.mm" to "WeChat",
         "com.viber.voip" to "Viber",
-        "com.google.android.gm" to "Gmail"
     )
 
     internal data class ActiveAlert(val tag: String, val id: Int, val channelId: String, val postTime: Long)
