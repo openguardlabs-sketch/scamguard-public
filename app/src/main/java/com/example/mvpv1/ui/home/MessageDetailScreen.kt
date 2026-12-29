@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mvpv1.R
@@ -35,71 +37,113 @@ internal data class MessageDetailView(
     override fun toString(): String = "MessageDetailView(redacted, level=$level)"
 }
 
+private val DetailCardShape = RoundedCornerShape(24.dp)
+
 /**
- * Screen 2B: shows the real RAM-only sender & body with links visually defanged,
- * non-selectable/non-clickable text, and `FLAG_SECURE` active while visible.
+ * Screen 2B: real RAM-only sender & body styled identically to HomeScreen & HomeButtons,
+ * with defanged non-clickable text and `FLAG_SECURE` active while visible.
  */
 @Composable
 internal fun MessageDetailScreen(
     detail: MessageDetailView?,
+    status: ProtectionVisualState = ProtectionVisualState.ON,
     onInformFamily: () -> Unit,
     onAcknowledge: () -> Unit,
     onBack: () -> Unit,
 ) {
     SecureWindowEffect()
-    Column(
-        Modifier.fillMaxSize().background(WashiCream).navigationBarsPadding()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        FujiTopHeader(title = stringResource(R.string.detail_title), heightDp = 108, onBack = onBack)
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (detail == null) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = BubbleCream,
-                    border = BorderStroke(1.5.dp, PathCream),
-                    modifier = Modifier.fillMaxWidth(),
+    Box(Modifier.fillMaxSize().background(WashiCream)) {
+        StorybookBackdrop(status)
+        BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            val minContentHeight = maxHeight
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = minContentHeight).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                LogHeader(stringResource(R.string.detail_title), onBack)
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(stringResource(R.string.detail_missing), color = BubbleInkTitle, style = Typography.titleMedium, modifier = Modifier.padding(24.dp))
+                    if (detail == null) {
+                        MissingDetailCard()
+                    } else {
+                        DetailCard(detail)
+                    }
                 }
-                PrimaryGreenButton(stringResource(R.string.setup_back), onBack)
-            } else {
-                DetailCard(detail)
-                PrimaryGreenButton(stringResource(R.string.detail_inform_family), onInformFamily)
-                OutlinedActionButton(stringResource(R.string.warning_acknowledge), onAcknowledge)
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (detail == null) {
+                        HomeStylePrimaryButton(stringResource(R.string.setup_back), onClick = onBack)
+                    } else {
+                        HomeStylePrimaryButton(stringResource(R.string.detail_inform_family), onClick = onInformFamily)
+                        HomeStyleSecondaryButton(stringResource(R.string.warning_acknowledge), onClick = onAcknowledge)
+                    }
+                }
             }
-            Spacer(Modifier.height(12.dp))
         }
     }
 }
 
 @Composable
+private fun MissingDetailCard() {
+    Surface(
+        shape = DetailCardShape,
+        color = BubbleCream,
+        border = BorderStroke(1.6.dp, ProtectionGreen.copy(alpha = 0.45f)),
+        shadowElevation = 4.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            stringResource(R.string.detail_missing),
+            color = BubbleInkTitle,
+            style = Typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(24.dp),
+        )
+    }
+}
+
+@Composable
 private fun DetailCard(detail: MessageDetailView) {
+    val accent = if (detail.level == Verdict.DANGEROUS) WarningTerracotta else WarningAmber
     val cleanSender = ScamLogSanitizer.sanitizeMessageText(detail.sender).ifEmpty { stringResource(R.string.detail_sender_unknown) }
     val cleanBody = ScamLogSanitizer.sanitizeMessageText(detail.body)
     val hasLink = ScamLogSanitizer.hasSuspectedLink(cleanBody)
     val displayBody = if (cleanBody.isEmpty()) stringResource(R.string.detail_body_empty) else ScamLogSanitizer.defangLinks(cleanBody)
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = DetailCardShape,
         color = BubbleCream,
-        border = BorderStroke(1.5.dp, PathCream),
+        border = BorderStroke(1.6.dp, accent.copy(alpha = 0.45f)),
+        shadowElevation = 4.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("${detail.appLabel} · ${detail.timeLabel}", color = ProtectionGreen, style = Typography.titleMedium, fontWeight = FontWeight.Bold)
-                LevelPill(level = detail.level, filled = false)
+                LevelShieldPill(level = detail.level, filled = false)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            HorizontalDivider(color = PathCream, thickness = 1.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.detail_sender_label), color = BubbleInkSub, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Text(cleanSender, color = BubbleInkTitle, fontSize = 21.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
             }
             // Plain non-selectable, non-clickable Text prevents accidental taps and clipboard leaks.
             Text(displayBody, color = BubbleInkTitle, fontSize = 19.sp, lineHeight = 30.sp)
             if (hasLink) {
-                Text(stringResource(R.string.detail_link_warning), color = WarningAmber, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Surface(shape = RoundedCornerShape(12.dp), color = CountBadgeGold.copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.detail_link_warning),
+                        color = WarningAmber,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
             }
         }
     }

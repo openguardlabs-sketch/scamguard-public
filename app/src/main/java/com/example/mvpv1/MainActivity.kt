@@ -165,6 +165,7 @@ private fun HomeRoute(openScamsRequest: Int, onFontTierChanged: (Int) -> Unit) {
             val detail = remember(selectedCardId, refreshTick) { readMessageDetail(app, ctx, selectedCardId) }
             MessageDetailScreen(
                 detail = detail,
+                status = live.status,
                 onInformFamily = { familyDialog = HomeFamilyDialog.SHEET },
                 onAcknowledge = {
                     // Decision 3: dismiss notification bar only; keep card in RAM until day rollover.
