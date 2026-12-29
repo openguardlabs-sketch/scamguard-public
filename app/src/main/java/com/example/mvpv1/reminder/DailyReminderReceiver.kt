@@ -59,10 +59,13 @@ class DailyReminderReceiver : BroadcastReceiver() {
         }
         val tapIntent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .apply {
-                if (message is ReminderMessage.DetectionsFound) putExtra(EXTRA_OPEN_SCAMS, true)
-            }
-        val pending = PendingIntent.getActivity(context, REMINDER_NOTIF_ID, tapIntent, PendingIntent.FLAG_IMMUTABLE)
+            .putExtra(EXTRA_OPEN_SCAMS, message is ReminderMessage.DetectionsFound)
+        val pending = PendingIntent.getActivity(
+            context,
+            REMINDER_NOTIF_ID,
+            tapIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val publicVer = Notification.Builder(context, CHANNEL_REMINDER_ID)
             .setSmallIcon(R.drawable.ic_notification_guard)
             .setContentTitle(context.getString(R.string.alert_generic_title))

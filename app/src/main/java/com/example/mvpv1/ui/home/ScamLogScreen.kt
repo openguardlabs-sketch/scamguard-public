@@ -2,6 +2,7 @@ package com.example.mvpv1.ui.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,7 +17,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -27,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.example.mvpv1.R
 import com.example.mvpv1.engine.api.Verdict
 import com.example.mvpv1.ui.theme.*
+import kotlinx.coroutines.launch
 
 /** Metadata-only item rendered on Screen 2A (no sender, no body, no links). */
 internal data class LogCardSummary(
@@ -37,30 +41,36 @@ internal data class LogCardSummary(
 )
 
 private val CardShape = RoundedCornerShape(24.dp)
-private val ButtonShape = RoundedCornerShape(18.dp)
 private val PillShape = RoundedCornerShape(999.dp)
 
-/** Screen 2A: metadata-only log styled identically to HomeScreen & HomeButtons. */
+/** Screen 2A: metadata-only log styled identically to HomeScreen & Home v5 3D buttons. */
 @Composable
 internal fun ScamLogScreen(
     cards: List<LogCardSummary>,
     todayCount: Int,
     status: ProtectionVisualState,
     dogName: String,
+    activeCardId: String?,
+    unavailable: Boolean,
+    onSelectActiveCard: (String?) -> Unit,
     onCheckCard: (String) -> Unit,
     onRemoveCard: (String) -> Unit,
     onBack: () -> Unit,
 ) {
-    var index by remember { mutableIntStateOf(0) }
-    val safeIndex = ScamLogSanitizer.clampedIndex(index, cards.size)
-    LaunchedEffect(cards.size) { index = safeIndex }
+    val scroll = rememberScrollState()
+    val resolvedIndex = cards.indexOfFirst { it.cardId == activeCardId }.takeIf { it >= 0 } ?: 0
+    val safeIndex = ScamLogSanitizer.clampedIndex(resolvedIndex, cards.size)
+    LaunchedEffect(cards, activeCardId) {
+        val wanted = cards.getOrNull(safeIndex)?.cardId
+        if (wanted != activeCardId) onSelectActiveCard(wanted)
+    }
 
     Box(Modifier.fillMaxSize().background(WashiCream)) {
         StorybookBackdrop(status)
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val minContentHeight = maxHeight
             Column(
-                Modifier.fillMaxWidth().heightIn(min = minContentHeight).verticalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().heightIn(min = minContentHeight).verticalScroll(scroll),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -70,19 +80,21 @@ internal fun ScamLogScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    CountPillsRow(todayCount = todayCount, waitingCount = cards.size)
-                    if (cards.isEmpty()) {
-                        EmptyLogCard(todayCount = todayCount, status = status, dogName = dogName)
-                    } else {
-                        CounterDivider(stringResource(R.string.log_position, cards.size, safeIndex + 1))
-                        MetadataCard(cards[safeIndex])
+                    if (!unavailable) CountPillsRow(todayCount = todayCount, waitingCount = cards.size)
+                    when {
+                        unavailable -> EmptyLogCard(todayCount, status, dogName, unavailable = true)
+                        cards.isEmpty() -> EmptyLogCard(todayCount, status, dogName, unavailable = false)
+                        else -> {
+                            CounterDivider(stringResource(R.string.log_position, cards.size, safeIndex + 1))
+                            MetadataCard(cards[safeIndex])
+                        }
                     }
                 }
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (cards.isEmpty()) {
+                    if (unavailable || cards.isEmpty()) {
                         HomeStylePrimaryButton(stringResource(R.string.settings_return_home), onClick = onBack)
                     } else {
                         val active = cards[safeIndex]
@@ -91,12 +103,13 @@ internal fun ScamLogScreen(
                         PrevNextRow(
                             canPrev = safeIndex > 0,
                             canNext = safeIndex < cards.lastIndex,
-                            onPrev = { index = (safeIndex - 1).coerceAtLeast(0) },
-                            onNext = { index = (safeIndex + 1).coerceAtMost(cards.lastIndex) },
+                            onPrev = { onSelectActiveCard(cards[(safeIndex - 1).coerceAtLeast(0)].cardId) },
+                            onNext = { onSelectActiveCard(cards[(safeIndex + 1).coerceAtMost(cards.lastIndex)].cardId) },
                         )
                     }
                 }
             }
+            ScrollCuePill(scroll, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp, start = 16.dp, end = 16.dp))
         }
     }
 }
@@ -121,12 +134,11 @@ internal fun LogHeader(title: String, onBack: () -> Unit) {
         Text(
             title,
             color = ProtectionGreen,
-            fontSize = 22.sp,
+            fontSize = 21.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        // Mirror the 48dp back button so the title sits optically dead-center.
         Spacer(Modifier.size(48.dp))
     }
 }
@@ -170,7 +182,7 @@ private fun CountPill(text: String, bg: Color, border: Color, ink: Color, modifi
 private fun CounterDivider(label: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         HorizontalDivider(Modifier.weight(1f), color = BubbleInkSub.copy(alpha = 0.25f), thickness = 1.dp)
-        Surface(shape = PillShape, color = WashiCream.copy(alpha = 0.85f)) {
+        Surface(shape = PillShape, color = WashiCream.copy(alpha = 0.88f)) {
             Text(
                 label,
                 color = BubbleInkSub,
@@ -187,31 +199,54 @@ private fun CounterDivider(label: String) {
 private fun MetadataCard(card: LogCardSummary) {
     val isDangerous = card.level == Verdict.DANGEROUS
     val accent = if (isDangerous) WarningTerracotta else WarningAmber
-    val badgeBg = Color(ScamLogSanitizer.badgeColorHex(card.appLabel))
+    val compact = LocalDensity.current.fontScale >= 1.35f
     Surface(
         shape = CardShape,
         color = BubbleCream,
         border = BorderStroke(1.6.dp, accent.copy(alpha = 0.45f)),
         shadowElevation = 4.dp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Box(
-                Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)).background(badgeBg),
-                contentAlignment = Alignment.Center,
+        if (compact) {
+            Column(
+                Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(card.appLabel.take(4), color = PureWhite, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    AppBadge(card.appLabel)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(card.appLabel, color = BubbleInkTitle, style = Typography.titleLarge)
+                        Text(card.timeLabel, color = BubbleInkSub, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+                LevelShieldPill(level = card.level, filled = true)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(card.appLabel, color = BubbleInkTitle, style = Typography.titleLarge)
-                Text(card.timeLabel, color = BubbleInkSub, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                AppBadge(card.appLabel)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(card.appLabel, color = BubbleInkTitle, style = Typography.titleLarge)
+                    Text(card.timeLabel, color = BubbleInkSub, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                }
+                LevelShieldPill(level = card.level, filled = true)
             }
-            LevelShieldPill(level = card.level, filled = true)
         }
+    }
+}
+
+@Composable
+private fun AppBadge(appLabel: String) {
+    val badgeBg = Color(ScamLogSanitizer.badgeColorHex(appLabel))
+    val monogram = ScamLogSanitizer.badgeMonogram(appLabel)
+    Box(
+        Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(badgeBg).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(monogram, color = PureWhite, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -258,14 +293,21 @@ private fun AlertShieldGlyph(shieldColor: Color, markColor: Color) {
 }
 
 @Composable
-private fun EmptyLogCard(todayCount: Int, status: ProtectionVisualState, dogName: String) {
-    val isOff = status == ProtectionVisualState.OFF
-    val accent = if (isOff) WarningTerracotta else ProtectionGreen
+private fun EmptyLogCard(todayCount: Int, status: ProtectionVisualState, dogName: String, unavailable: Boolean) {
+    val accent = when {
+        unavailable -> CheckingInk
+        status == ProtectionVisualState.OFF -> WarningTerracotta
+        status == ProtectionVisualState.CHECKING -> CheckingInk
+        else -> ProtectionGreen
+    }
     val message = when {
-        isOff -> stringResource(R.string.log_empty_off)
+        unavailable -> stringResource(R.string.log_unavailable)
+        status == ProtectionVisualState.OFF -> stringResource(R.string.log_empty_off)
+        status == ProtectionVisualState.CHECKING && todayCount == 0 -> stringResource(R.string.log_empty_checking)
         todayCount > 0 -> stringResource(R.string.log_empty_with_count, todayCount)
         else -> stringResource(R.string.log_empty_clear, dogName)
     }
+    val iconState = if (unavailable) ProtectionVisualState.CHECKING else status
     Surface(
         shape = CardShape,
         color = BubbleCream,
@@ -278,66 +320,65 @@ private fun EmptyLogCard(todayCount: Int, status: ProtectionVisualState, dogName
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ProtectionStatusIcon(status, size = 48.dp)
-            Text(message, color = if (isOff) WarningTerracotta else BubbleInkTitle, style = Typography.titleMedium, textAlign = TextAlign.Center)
+            ProtectionStatusIcon(iconState, size = 48.dp)
+            Text(message, color = accent, style = Typography.titleMedium, textAlign = TextAlign.Center)
         }
     }
 }
 
 @Composable
-internal fun HomeStylePrimaryButton(label: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = ButtonShape,
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = ProtectionGreen, contentColor = BubbleCream),
-        border = null,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp),
-    ) {
-        Text(label, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
-internal fun HomeStyleSecondaryButton(label: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = ButtonShape,
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = PureWhite, contentColor = ProtectionGreen),
-        border = BorderStroke(1.5.dp, ProtectionGreen.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
-    ) {
-        Text(label, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
 private fun PrevNextRow(canPrev: Boolean, canNext: Boolean, onPrev: () -> Unit, onNext: () -> Unit) {
+    val compactPad = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(
+        TactileActionButton(
             onClick = onPrev,
             enabled = canPrev,
-            shape = ButtonShape,
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = PureWhite,
-                contentColor = ProtectionGreen,
-                disabledContainerColor = PathCream.copy(alpha = 0.7f),
-                disabledContentColor = BubbleInkSub.copy(alpha = 0.55f),
-            ),
-            border = BorderStroke(1.5.dp, if (canPrev) ProtectionGreen.copy(alpha = 0.45f) else PathCream),
-            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+            containerColor = PureWhite,
+            contentColor = ProtectionGreen,
+            borderColor = Color(0xFF426A51),
+            lipColor = Color(0xFFB2BEA9),
+            lipDepth = 4.dp,
+            minHeight = 56.dp,
+            contentPadding = compactPad,
+            modifier = Modifier.weight(1f),
         ) { Text(stringResource(R.string.log_prev), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-        OutlinedButton(
+        TactileActionButton(
             onClick = onNext,
             enabled = canNext,
-            shape = ButtonShape,
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = ProtectionGreen,
-                contentColor = BubbleCream,
-                disabledContainerColor = PathCream.copy(alpha = 0.7f),
-                disabledContentColor = BubbleInkSub.copy(alpha = 0.55f),
-            ),
-            border = null,
-            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+            containerColor = ProtectionGreen,
+            contentColor = BubbleCream,
+            borderColor = ProtectionGreen,
+            lipColor = Color(0xFF163C2A),
+            lipDepth = 4.dp,
+            minHeight = 56.dp,
+            contentPadding = compactPad,
+            modifier = Modifier.weight(1f),
         ) { Text(stringResource(R.string.log_next), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+    }
+}
+
+/** Tactile scroll-down cue pill that scales naturally with the active font size. */
+@Composable
+internal fun ScrollCuePill(scroll: ScrollState, modifier: Modifier = Modifier) {
+    if (!scroll.canScrollForward) return
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val stepPx = with(density) { 260.dp.roundToPx() }
+    Surface(
+        onClick = { scope.launch { scroll.animateScrollTo((scroll.value + stepPx).coerceAtMost(scroll.maxValue)) } },
+        shape = PillShape,
+        color = BubbleCream,
+        border = BorderStroke(2.dp, ProtectionGreen),
+        shadowElevation = 6.dp,
+        modifier = modifier.heightIn(min = 48.dp),
+    ) {
+        Text(
+            "↓ ${stringResource(R.string.log_scroll_more)}",
+            color = ProtectionGreen,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        )
     }
 }

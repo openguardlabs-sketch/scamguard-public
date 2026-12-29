@@ -13,9 +13,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -27,7 +29,6 @@ import com.example.mvpv1.ui.theme.*
 
 /** RAM-only detail model for Screen 2B (overrides [toString] so message text never leaks). */
 internal data class MessageDetailView(
-    val cardId: String,
     val appLabel: String,
     val timeLabel: String,
     val level: Verdict,
@@ -40,8 +41,8 @@ internal data class MessageDetailView(
 private val DetailCardShape = RoundedCornerShape(24.dp)
 
 /**
- * Screen 2B: real RAM-only sender & body styled identically to HomeScreen & HomeButtons,
- * with defanged non-clickable text and `FLAG_SECURE` active while visible.
+ * Screen 2B: real RAM-only sender & body styled identically to HomeScreen & Home v5 3D buttons,
+ * with defanged non-clickable text, `FLAG_SECURE`, and a font-scaled scroll cue.
  */
 @Composable
 internal fun MessageDetailScreen(
@@ -52,12 +53,13 @@ internal fun MessageDetailScreen(
     onBack: () -> Unit,
 ) {
     SecureWindowEffect()
+    val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize().background(WashiCream)) {
         StorybookBackdrop(status)
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val minContentHeight = maxHeight
             Column(
-                Modifier.fillMaxWidth().heightIn(min = minContentHeight).verticalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().heightIn(min = minContentHeight).verticalScroll(scroll),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -66,11 +68,7 @@ internal fun MessageDetailScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (detail == null) {
-                        MissingDetailCard()
-                    } else {
-                        DetailCard(detail)
-                    }
+                    if (detail == null) MissingDetailCard() else DetailCard(detail)
                 }
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -84,6 +82,7 @@ internal fun MessageDetailScreen(
                     }
                 }
             }
+            ScrollCuePill(scroll, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp, start = 16.dp, end = 16.dp))
         }
     }
 }
@@ -110,10 +109,20 @@ private fun MissingDetailCard() {
 @Composable
 private fun DetailCard(detail: MessageDetailView) {
     val accent = if (detail.level == Verdict.DANGEROUS) WarningTerracotta else WarningAmber
-    val cleanSender = ScamLogSanitizer.sanitizeMessageText(detail.sender).ifEmpty { stringResource(R.string.detail_sender_unknown) }
-    val cleanBody = ScamLogSanitizer.sanitizeMessageText(detail.body)
-    val hasLink = ScamLogSanitizer.hasSuspectedLink(cleanBody)
-    val displayBody = if (cleanBody.isEmpty()) stringResource(R.string.detail_body_empty) else ScamLogSanitizer.defangLinks(cleanBody)
+    val compact = LocalDensity.current.fontScale >= 1.35f
+    val fallbackSender = stringResource(R.string.detail_sender_unknown)
+    val emptyBody = stringResource(R.string.detail_body_empty)
+    val sanitized = remember(detail.sender, detail.body) {
+        val rawSender = ScamLogSanitizer.sanitizeMessageText(detail.sender)
+        val rawBody = ScamLogSanitizer.sanitizeMessageText(detail.body)
+        val hasLink = ScamLogSanitizer.hasSuspectedLink(rawSender) || ScamLogSanitizer.hasSuspectedLink(rawBody)
+        Triple(
+            ScamLogSanitizer.defangLinks(rawSender).ifEmpty { fallbackSender },
+            if (rawBody.isEmpty()) emptyBody else ScamLogSanitizer.defangLinks(rawBody),
+            hasLink,
+        )
+    }
+    val headerLabel = stringResource(R.string.detail_header_format, detail.appLabel, detail.timeLabel)
 
     Surface(
         shape = DetailCardShape,
@@ -123,18 +132,35 @@ private fun DetailCard(detail: MessageDetailView) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${detail.appLabel} · ${detail.timeLabel}", color = ProtectionGreen, style = Typography.titleMedium, fontWeight = FontWeight.Bold)
-                LevelShieldPill(level = detail.level, filled = false)
+            if (compact) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(headerLabel, color = ProtectionGreen, style = Typography.titleMedium, fontWeight = FontWeight.Bold)
+                    LevelShieldPill(level = detail.level, filled = false)
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        headerLabel,
+                        color = ProtectionGreen,
+                        style = Typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LevelShieldPill(level = detail.level, filled = false)
+                }
             }
             HorizontalDivider(color = PathCream, thickness = 1.dp)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.detail_sender_label), color = BubbleInkSub, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text(cleanSender, color = BubbleInkTitle, fontSize = 21.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
+                Text(sanitized.first, color = BubbleInkTitle, fontSize = 21.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
             }
             // Plain non-selectable, non-clickable Text prevents accidental taps and clipboard leaks.
-            Text(displayBody, color = BubbleInkTitle, fontSize = 19.sp, lineHeight = 30.sp)
-            if (hasLink) {
+            Text(sanitized.second, color = BubbleInkTitle, fontSize = 19.sp, lineHeight = 30.sp)
+            if (sanitized.third) {
                 Surface(shape = RoundedCornerShape(12.dp), color = CountBadgeGold.copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth()) {
                     Text(
                         stringResource(R.string.detail_link_warning),
@@ -149,12 +175,13 @@ private fun DetailCard(detail: MessageDetailView) {
     }
 }
 
-/** Blocks screenshots and screen-share coaching while raw suspected message text is displayed. */
+/** Ensures `FLAG_SECURE` stays active on Screen 2B without clearing a pre-existing window flag. */
 @Composable
 private fun SecureWindowEffect() {
     val activity = LocalContext.current as? Activity ?: return
     DisposableEffect(activity) {
-        activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        val wasSecure = (activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+        if (!wasSecure) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { if (!wasSecure) activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
 }

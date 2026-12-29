@@ -6,7 +6,10 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import androidx.compose.runtime.mutableIntStateOf
 import com.example.mvpv1.alerts.AlertNotifier
 import com.example.mvpv1.alertstore.AlertStore
 import com.example.mvpv1.capture.AlertSink
@@ -46,6 +49,9 @@ private class LiveZoneClock : Clock() {
 /** Sole composition root wiring capture -> engine -> alertstore -> stats -> alerts -> settings/family -> status/reminder/widget. */
 class ScamGuardApplication : Application(), CaptureHost {
     internal val clock: Clock = LiveZoneClock()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    /** Content-free revision counter observed by Home/Log so live updates refresh immediately. */
+    internal val stateRevision = mutableIntStateOf(0)
 
     internal lateinit var alertStore: AlertStore
         private set
@@ -101,12 +107,14 @@ class ScamGuardApplication : Application(), CaptureHost {
     override fun onListenerConnected() {
         statusStore.markListenerConnected()
         refreshProtectionOutputs()
+        bumpRevision()
     }
 
     override fun onListenerDisconnected() {
         statusStore.markListenerDisconnected()
         statusNotifier.updateProtectionNotice(ProtectionStatus.OFF)
         ShibaWidgetProvider.refreshAll(this, force = true)
+        bumpRevision()
     }
 
     override fun onTargetMessageObserved(appPackage: String) {
@@ -114,8 +122,8 @@ class ScamGuardApplication : Application(), CaptureHost {
         ShibaWidgetProvider.refreshAll(this)
     }
 
-    /** Reconciles status notice, home widget, and pending reminder (safe on resume/permission change). */
-    internal fun refreshProtectionOutputs() {
+    /** Reconciles status notice, home widget, and pending reminder (returns computed status to avoid duplicate IPC). */
+    internal fun refreshProtectionOutputs(): ProtectionStatus {
         val status = evaluateProtectionStatus()
         statusNotifier.updateProtectionNotice(status)
         reminderScheduler.ensureScheduled(
@@ -123,7 +131,12 @@ class ScamGuardApplication : Application(), CaptureHost {
             lastFiredDateIso = statusStore.lastReminderDateIso(),
             lastScheduledDateIso = statusStore.lastScheduledDateIso(),
         )
-        ShibaWidgetProvider.refreshAll(this)
+        ShibaWidgetProvider.refreshAll(this, statusOverride = status)
+        return status
+    }
+
+    private fun bumpRevision() {
+        mainHandler.post { stateRevision.intValue++ }
     }
 
     internal fun evaluateProtectionStatus(): ProtectionStatus = try {
@@ -155,6 +168,7 @@ class ScamGuardApplication : Application(), CaptureHost {
         try {
             alertStore.remove(cardId)
             alertNotifier.cancel(cardId)
+            bumpRevision()
         } catch (e: Exception) {
             Log.e(TAG, "Alert share cleanup failed: ${e::class.java.simpleName}")
         }
@@ -167,6 +181,7 @@ class ScamGuardApplication : Application(), CaptureHost {
         recordStatSafely()
         val posted = alertNotifier.post(cardId ?: UUID.randomUUID().toString(), verdict, input.appPackage)
         if (!posted) Log.w(TAG, "Alert notification skipped ($verdict)")
+        bumpRevision()
     }
 
     private fun addCardSafely(input: MessageInput, verdict: Verdict): String? = try {

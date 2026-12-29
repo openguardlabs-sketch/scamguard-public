@@ -1,49 +1,92 @@
 package com.example.mvpv1.ui.home
 
-/** Pure-Kotlin sanitization and helpers for Elder Screen 2A (metadata) & 2B (RAM message detail). */
+import java.text.Normalizer
+
+/** Pure-Kotlin sanitization, link defanging, and WCAG-safe badge helpers for Elder Screen 2A & 2B. */
 internal object ScamLogSanitizer {
     private const val MAX_DISPLAY_CHARS = 1000
-    private val URL_SCHEME_HTTP = Regex("(?i)\\bhttp://")
-    private val URL_SCHEME_HTTPS = Regex("(?i)\\bhttps://")
-    private val URL_WWW = Regex("(?i)\\bwww\\.")
-    private val HAS_LINK = Regex("(?i)(https?://|www\\.)")
+    private val URL_HTTPS = Regex("(?i)https://")
+    private val URL_HTTP = Regex("(?i)http://")
+    private val URL_WWW = Regex("(?i)www\\.")
+    private val FULLWIDTH_LINK = Regex("(?i)(https?://|www\\.)")
 
-    /** Strips control/bidi-override/surrogate chars (keeps newlines) and caps length for safe display. */
+    // WCAG AA >=4.5:1 against PureWhite for every badge fill.
+    private val BADGE_COLORS = mapOf(
+        "LINE" to 0xFF047835,
+        "SMS" to 0xFF1A73E8,
+        "Gmail" to 0xFFC53B2F,
+        "WhatsApp" to 0xFF147239,
+        "WhatsApp Business" to 0xFF147239,
+        "Messenger" to 0xFF006AFF,
+        "Telegram" to 0xFF16689E,
+        "Viber" to 0xFF665CAC,
+    )
+    private const val FALLBACK_BADGE_COLOR = 0xFF5A6572
+
+    private val BADGE_MONOGRAMS = mapOf(
+        "LINE" to "LN",
+        "SMS" to "SM",
+        "Gmail" to "GM",
+        "WhatsApp" to "WA",
+        "WhatsApp Business" to "WB",
+        "Messenger" to "MS",
+        "Telegram" to "TG",
+        "Viber" to "VB",
+    )
+
+    /**
+     * Strips control, format/ZWJ/bidi-override, separator, and surrogate chars (keeps newlines)
+     * and enforces [maxChars] without splitting UTF-16 surrogate pairs.
+     */
     fun sanitizeMessageText(raw: String, maxChars: Int = MAX_DISPLAY_CHARS): String {
-        val out = StringBuilder(minOf(raw.length, maxChars))
+        val safeMax = maxChars.coerceAtLeast(0)
+        if (safeMax == 0) return ""
+        val out = StringBuilder(minOf(raw.length, safeMax))
         var i = 0
-        while (i < raw.length && out.length < maxChars) {
+        var truncated = false
+        while (i < raw.length) {
             val cp = raw.codePointAt(i)
-            i += Character.charCount(cp)
-            val isNewline = cp == '\n'.code
-            val type = Character.getType(cp)
-            val isFormat = type == Character.FORMAT.toInt() && cp != 0x200D
-            val isSep = type == Character.LINE_SEPARATOR.toInt() || type == Character.PARAGRAPH_SEPARATOR.toInt()
-            val isSurrogate = type == Character.SURROGATE.toInt()
-            if (isNewline || (!Character.isISOControl(cp) && !isFormat && !isSep && !isSurrogate)) {
-                out.appendCodePoint(cp)
+            val width = Character.charCount(cp)
+            i += width
+            if (!isAllowedDisplayCodePoint(cp)) continue
+            if (out.length + width > safeMax) {
+                truncated = true
+                break
             }
+            out.appendCodePoint(cp)
         }
-        return out.toString().trim()
+        val cleaned = out.toString().trim()
+        return if (truncated && cleaned.isNotEmpty()) "$cleaned…" else cleaned
     }
 
-    fun hasSuspectedLink(text: String): Boolean = HAS_LINK.containsMatchIn(text)
+    private fun isAllowedDisplayCodePoint(cp: Int): Boolean {
+        if (cp == '\n'.code) return true
+        val type = Character.getType(cp)
+        return !Character.isISOControl(cp) &&
+            type != Character.FORMAT.toInt() &&
+            type != Character.LINE_SEPARATOR.toInt() &&
+            type != Character.PARAGRAPH_SEPARATOR.toInt() &&
+            type != Character.SURROGATE.toInt()
+    }
 
-    /** Visually breaks URL schemes so elders clearly see links are non-interactive and unsafe. */
-    fun defangLinks(text: String): String = text
-        .replace(URL_SCHEME_HTTPS, "hxxps://")
-        .replace(URL_SCHEME_HTTP, "hxxp://")
-        .replace(URL_WWW, "www[.]")
+    /** Detects links even when disguised with full-width ASCII (`ｈｔｔｐｓ：／／`) or embedded next to text. */
+    fun hasSuspectedLink(text: String): Boolean {
+        val folded = Normalizer.normalize(text, Normalizer.Form.NFKC)
+        return FULLWIDTH_LINK.containsMatchIn(folded)
+    }
+
+    /** Visually defangs ASCII and full-width URL schemes using the same matcher as [hasSuspectedLink]. */
+    fun defangLinks(text: String): String {
+        val base = if (FULLWIDTH_LINK.containsMatchIn(text)) text else Normalizer.normalize(text, Normalizer.Form.NFKC)
+        return base
+            .replace(URL_HTTPS, "hxxps://")
+            .replace(URL_HTTP, "hxxp://")
+            .replace(URL_WWW, "www[.]")
+    }
 
     fun clampedIndex(index: Int, size: Int): Int = if (size <= 0) 0 else index.coerceIn(0, size - 1)
 
-    fun badgeColorHex(appLabel: String): Long = when (appLabel) {
-        "LINE" -> 0xFF06C755
-        "SMS" -> 0xFF1A73E8
-        "Gmail" -> 0xFFC53B2F
-        "WhatsApp", "WhatsApp Business" -> 0xFF1A8D47
-        "Messenger" -> 0xFF006AFF
-        "Telegram" -> 0xFF2287C9
-        else -> 0xFF5A6572
-    }
+    fun badgeColorHex(appLabel: String): Long = BADGE_COLORS[appLabel] ?: FALLBACK_BADGE_COLOR
+
+    fun badgeMonogram(appLabel: String): String = BADGE_MONOGRAMS[appLabel] ?: appLabel.take(1).ifEmpty { "?" }
 }

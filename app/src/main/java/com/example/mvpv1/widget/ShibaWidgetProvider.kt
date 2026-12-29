@@ -39,13 +39,13 @@ class ShibaWidgetProvider : AppWidgetProvider() {
         private val DATE_TIME_FMT = DateTimeFormatter.ofPattern("M/d HH:mm")
         private val lastRenderedKey = AtomicReference<String?>(null)
 
-        fun refreshAll(context: Context, force: Boolean = false) {
+        fun refreshAll(context: Context, force: Boolean = false, statusOverride: ProtectionStatus? = null) {
             try {
                 val appContext = context.applicationContext
                 val mgr = AppWidgetManager.getInstance(appContext)
                 val ids = mgr.getAppWidgetIds(ComponentName(appContext, ShibaWidgetProvider::class.java))
                 if (ids.isEmpty()) return
-                val (views, key) = buildViews(appContext)
+                val (views, key) = buildViews(appContext, statusOverride)
                 if (!force && lastRenderedKey.get() == key) return
                 lastRenderedKey.set(key)
                 mgr.updateAppWidget(ids, views)
@@ -70,9 +70,9 @@ class ShibaWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun buildViews(context: Context): Pair<RemoteViews, String> {
+        private fun buildViews(context: Context, statusOverride: ProtectionStatus? = null): Pair<RemoteViews, String> {
             val app = context.applicationContext as? ScamGuardApplication
-            val status = app?.evaluateProtectionStatus() ?: ProtectionStatus.UNKNOWN
+            val status = statusOverride ?: app?.evaluateProtectionStatus() ?: ProtectionStatus.UNKNOWN
             val lastCheckedMs = app?.statusStore?.lastCheckedEpochMs()
             val label = when (status) {
                 ProtectionStatus.OFF -> context.getString(R.string.widget_status_off)
