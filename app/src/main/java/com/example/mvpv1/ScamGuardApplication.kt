@@ -3,6 +3,7 @@ package com.example.mvpv1
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Application
 import android.app.NotificationManager
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -147,6 +148,7 @@ class ScamGuardApplication : Application(), CaptureHost {
         val postGranted = checkSelfPermission(POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
             nm?.areNotificationsEnabled() == true &&
             alertNotifier.hasActiveWarningChannel()
+        statusStore.ensureSupportedMaskAnchored()
         val silence = SilenceMonitor.evaluate(
             watchedMask = settingsStore.watchedSilenceApps(),
             windowHours = settingsStore.silenceWindowHours(),
@@ -154,6 +156,7 @@ class ScamGuardApplication : Application(), CaptureHost {
             trackingStartedEpochMs = statusStore.trackingStartedEpochMs(),
             lastSeenByBit = statusStore.lastSeenByBit(),
             alreadyNudgedBits = statusStore.nudgedBits(),
+            bitAnchors = statusStore.trackingAnchorsByBit(),
         )
         statusStore.evaluateProtection(listenerAccess, postGranted, allWatchedSilent = silence.allWatchedSilent)
     } catch (e: Exception) {
@@ -162,6 +165,16 @@ class ScamGuardApplication : Application(), CaptureHost {
     }
 
     internal fun evaluateCurrentProtectionOn(): Boolean = evaluateProtectionStatus() == ProtectionStatus.ON
+
+    /** Requests pinning the Home widget without exposing `ShibaWidgetProvider` directly to `setup/`. */
+    internal fun requestPinShibaWidget(): Boolean = try {
+        val manager = AppWidgetManager.getInstance(this)
+        if (!manager.isRequestPinAppWidgetSupported) false
+        else manager.requestPinAppWidget(ComponentName(this, ShibaWidgetProvider::class.java), null, null)
+    } catch (e: Exception) {
+        Log.w(TAG, "Widget pin failed: ${e::class.java.simpleName}")
+        false
+    }
 
     /** Removes the exact shared card from RAM and cancels its notification; never decrements daily stats. */
     internal fun confirmAlertShared(cardId: String) {
