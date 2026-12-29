@@ -45,7 +45,10 @@ internal class StatusNotifier(context: Context) {
                 nm.cancel(OFF_NOTIFICATION_ID)
                 return
             }
-            if (status == ProtectionStatus.UNKNOWN) return
+            if (status == ProtectionStatus.UNKNOWN) {
+                nm.cancel(OFF_NOTIFICATION_ID)
+                return
+            }
             if (!canPost(nm)) return
             nm.notify(OFF_NOTIFICATION_ID, buildOffNotification())
         } catch (e: Exception) {
@@ -53,9 +56,15 @@ internal class StatusNotifier(context: Context) {
         }
     }
 
-    private fun canPost(nm: NotificationManager): Boolean =
-        appContext.checkSelfPermission(POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
-            nm.areNotificationsEnabled()
+    private fun canPost(nm: NotificationManager): Boolean {
+        if (appContext.checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+        if (!nm.areNotificationsEnabled()) return false
+        val channel = nm.getNotificationChannel(CHANNEL_STATUS_ID) ?: run {
+            createChannel()
+            nm.getNotificationChannel(CHANNEL_STATUS_ID)
+        } ?: return false
+        return channel.importance != NotificationManager.IMPORTANCE_NONE
+    }
 
     private fun buildOffNotification(): Notification {
         val tapIntent = Intent(appContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

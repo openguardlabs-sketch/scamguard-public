@@ -83,6 +83,12 @@ internal class AlertNotifier(
         }
     }
 
+    /** True if at least one scam warning channel (dangerous or suspicious) is not blocked by the user. */
+    fun hasActiveWarningChannel(): Boolean {
+        val nm = manager ?: return false
+        return canPost(nm, AlertPolicy.CHANNEL_DANGEROUS_ID) || canPost(nm, AlertPolicy.CHANNEL_SUSPICIOUS_ID)
+    }
+
     private fun tryPostLocked(
         nm: NotificationManager,
         cardId: String,

@@ -3,28 +3,30 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FAF6EC"
+    android:background="@color/washi_cream"
     android:gravity="center"
     android:orientation="vertical"
     android:padding="8dp">
 
     <ImageView
         android:id="@+id/widget_shiba_image"
-        android:layout_width="72dp"
-        android:layout_height="72dp"
-        android:contentDescription="@string/app_name"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:contentDescription="@string/shiba_cd_resting"
         android:scaleType="fitCenter"
         android:src="@drawable/shiba_rest" />
 
     <TextView
         android:id="@+id/widget_status_text"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
+        android:ellipsize="end"
         android:gravity="center"
-        android:maxLines="1"
+        android:maxLines="2"
         android:text="@string/widget_status_checking"
-        android:textColor="#23211C"
+        android:textColor="@color/bubble_ink_title"
         android:textSize="13sp"
         android:textStyle="bold" />
 </LinearLayout>

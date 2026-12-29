@@ -2,6 +2,8 @@ package com.example.mvpv1.status
 
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
+import com.example.mvpv1.setup.WatchApp
+import com.example.mvpv1.widget.ShibaWidgetProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,6 +27,20 @@ internal class StatusStoreTest {
         assertEquals(ProtectionStatus.OFF, store.evaluateProtection(hasListenerAccess = false, hasPostPermission = true))
     }
 
+    @Test fun processRestartNeverClaimsOnFromStaleConnectedState() {
+        store.markListenerConnected()
+        assertEquals(ProtectionStatus.ON, store.evaluateProtection(true, true))
+
+        val afterProcessDeath = StatusStore(prefs, clock)
+        assertEquals(ListenerState.UNKNOWN, afterProcessDeath.listenerState())
+        assertEquals(ProtectionStatus.UNKNOWN, afterProcessDeath.evaluateProtection(true, true))
+    }
+
+    @Test fun allWatchedSilentForcesOffStatus() {
+        store.markListenerConnected()
+        assertEquals(ProtectionStatus.OFF, store.evaluateProtection(true, true, allWatchedSilent = true))
+    }
+
     @Test fun connectAndDisconnectUpdateStatusAndTimestampsOnly() {
         store.markListenerConnected()
         assertEquals(ProtectionStatus.ON, store.evaluateProtection(true, true))
@@ -37,20 +53,56 @@ internal class StatusStoreTest {
         assertEquals(start.plusSeconds(300).toEpochMilli(), store.lastCheckedEpochMs())
     }
 
-    @Test fun observingTargetPackageRecordsTimestampAndClearsNudge() {
+    @Test fun observingRespectsWatchedMaskAndClearsNudge() {
         store.markNudged(StatusAppBits.LINE_BIT)
-        assertTrue(StatusAppBits.LINE_BIT in store.nudgedBits())
-
-        store.recordObserved("jp.naver.line.android")
+        store.recordObserved("jp.naver.line.android", watchedMask = 1 shl StatusAppBits.LINE_BIT)
         assertFalse(StatusAppBits.LINE_BIT in store.nudgedBits())
         assertEquals(start.toEpochMilli(), store.lastSeenByBit()[StatusAppBits.LINE_BIT])
+
+        // Unselected WhatsApp updates last_checked_ms but must not record per-app silence state.
+        store.recordObserved("com.whatsapp", watchedMask = 1 shl StatusAppBits.LINE_BIT)
+        assertNull(store.lastSeenByBit()[StatusAppBits.WHATSAPP_BIT])
         assertFalse(prefs.all.keys.any { it.contains("line") })
     }
 
-    @Test fun reminderDateRoundTripsSafely() {
+    @Test fun backwardClockJumpResetsFutureAnchor() {
+        clock.instant = Instant.parse("2027-01-10T00:00:00Z")
+        store.markListenerConnected()
+        clock.instant = start
+        store.markListenerConnected()
+        assertEquals(start.toEpochMilli(), store.trackingStartedEpochMs())
+    }
+
+    @Test fun statusAppBitsMatchWatchAppOrdinals() {
+        assertEquals(WatchApp.LINE.ordinal, StatusAppBits.LINE_BIT)
+        assertEquals(WatchApp.SMS.ordinal, StatusAppBits.SMS_BIT)
+        assertEquals(WatchApp.MESSENGER.ordinal, StatusAppBits.MESSENGER_BIT)
+        assertEquals(WatchApp.WHATSAPP.ordinal, StatusAppBits.WHATSAPP_BIT)
+        assertEquals(WatchApp.TELEGRAM.ordinal, StatusAppBits.TELEGRAM_BIT)
+    }
+
+    @Test fun widgetTimestampFormatsTodayVsPreviousDate() {
+        val zone = ZoneId.of("Asia/Tokyo")
+        val now = Instant.parse("2026-12-29T06:00:00Z").toEpochMilli() // 15:00 JST
+        val earlierToday = Instant.parse("2026-12-29T05:22:00Z").toEpochMilli() // 14:22 JST
+        val yesterday = Instant.parse("2026-12-28T05:22:00Z").toEpochMilli() // 12/28 14:22 JST
+
+        assertEquals(
+            "today:14:22",
+            ShibaWidgetProvider.formatLastChecked(earlierToday, now, zone, { "today:$it" }, { "date:$it" }),
+        )
+        assertEquals(
+            "date:12/28 14:22",
+            ShibaWidgetProvider.formatLastChecked(yesterday, now, zone, { "today:$it" }, { "date:$it" }),
+        )
+    }
+
+    @Test fun reminderDatesRoundTripSafely() {
         assertNull(store.lastReminderDateIso())
         store.recordReminderDateIso("2026-12-29")
+        store.recordScheduledDateIso("2026-12-30")
         assertEquals("2026-12-29", store.lastReminderDateIso())
+        assertEquals("2026-12-30", store.lastScheduledDateIso())
     }
 }
 

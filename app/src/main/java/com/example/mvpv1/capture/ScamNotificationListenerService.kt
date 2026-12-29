@@ -57,11 +57,20 @@ class ScamNotificationListenerService : NotificationListenerService() {
             val inputs = Extractor.extract(sbn)
             if (inputs.isEmpty()) return
 
-            host.onTargetMessageObserved(pkg)
+            // Hand status persistence and widget refresh off the main thread per AGENTS.md §14.
+            executor.execute { observeSafely(host, pkg) }
             inputs.filter { deduplicator.shouldProcess(sbn.key, it) }
                 .forEach { input -> executor.execute { classifySafely(host, input) } }
         } catch (e: Exception) {
             Log.e(TAG, "Capture failed for $pkg: ${e::class.java.simpleName}")
+        }
+    }
+
+    private fun observeSafely(host: CaptureHost, pkg: String) {
+        try {
+            host.onTargetMessageObserved(pkg)
+        } catch (e: Exception) {
+            Log.e(TAG, "Observe failed for $pkg: ${e::class.java.simpleName}")
         }
     }
 

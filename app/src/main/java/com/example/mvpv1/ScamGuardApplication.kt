@@ -27,15 +27,25 @@ import com.example.mvpv1.setup.OnboardingStore
 import com.example.mvpv1.stats.DailyStats
 import com.example.mvpv1.stats.SharedPreferencesStatsStorage
 import com.example.mvpv1.status.ProtectionStatus
+import com.example.mvpv1.status.SilenceMonitor
 import com.example.mvpv1.status.StatusNotifier
 import com.example.mvpv1.status.StatusStore
 import com.example.mvpv1.widget.ShibaWidgetProvider
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
+
+/** Resolves the device's current zone dynamically so timezone changes apply without restart. */
+private class LiveZoneClock : Clock() {
+    override fun getZone(): ZoneId = ZoneId.systemDefault()
+    override fun withZone(zone: ZoneId): Clock = Clock.system(zone)
+    override fun instant(): Instant = Instant.now()
+}
 
 /** Sole composition root wiring capture -> engine -> alertstore -> stats -> alerts -> settings/family -> status/reminder/widget. */
 class ScamGuardApplication : Application(), CaptureHost {
-    private val clock: Clock = Clock.systemDefaultZone()
+    internal val clock: Clock = LiveZoneClock()
 
     internal lateinit var alertStore: AlertStore
         private set
@@ -78,7 +88,9 @@ class ScamGuardApplication : Application(), CaptureHost {
         }
         statusStore = StatusStore(this, clock)
         statusNotifier = StatusNotifier(this).apply { createChannel() }
-        reminderScheduler = ReminderScheduler(this, clock)
+        reminderScheduler = ReminderScheduler(this, clock) { dateIso ->
+            statusStore.recordScheduledDateIso(dateIso)
+        }
         scamEngine = EngineProvider.create()
         alertStore = AlertStore(clock)
         dailyStats = DailyStats(SharedPreferencesStatsStorage(this), clock)
@@ -88,20 +100,29 @@ class ScamGuardApplication : Application(), CaptureHost {
 
     override fun onListenerConnected() {
         statusStore.markListenerConnected()
-        val status = evaluateProtectionStatus()
-        statusNotifier.updateProtectionNotice(status)
-        reminderScheduler.scheduleNext(settingsStore.reminderTime())
-        ShibaWidgetProvider.refreshAll(this)
+        refreshProtectionOutputs()
     }
 
     override fun onListenerDisconnected() {
         statusStore.markListenerDisconnected()
         statusNotifier.updateProtectionNotice(ProtectionStatus.OFF)
-        ShibaWidgetProvider.refreshAll(this)
+        ShibaWidgetProvider.refreshAll(this, force = true)
     }
 
     override fun onTargetMessageObserved(appPackage: String) {
-        statusStore.recordObserved(appPackage)
+        statusStore.recordObserved(appPackage, settingsStore.watchedSilenceApps())
+        ShibaWidgetProvider.refreshAll(this)
+    }
+
+    /** Reconciles status notice, home widget, and pending reminder (safe on resume/permission change). */
+    internal fun refreshProtectionOutputs() {
+        val status = evaluateProtectionStatus()
+        statusNotifier.updateProtectionNotice(status)
+        reminderScheduler.ensureScheduled(
+            targetTime = settingsStore.reminderTime(),
+            lastFiredDateIso = statusStore.lastReminderDateIso(),
+            lastScheduledDateIso = statusStore.lastScheduledDateIso(),
+        )
         ShibaWidgetProvider.refreshAll(this)
     }
 
@@ -111,8 +132,17 @@ class ScamGuardApplication : Application(), CaptureHost {
             ComponentName(this, ScamNotificationListenerService::class.java),
         ) == true
         val postGranted = checkSelfPermission(POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
-            nm?.areNotificationsEnabled() == true
-        statusStore.evaluateProtection(listenerAccess, postGranted)
+            nm?.areNotificationsEnabled() == true &&
+            alertNotifier.hasActiveWarningChannel()
+        val silence = SilenceMonitor.evaluate(
+            watchedMask = settingsStore.watchedSilenceApps(),
+            windowHours = settingsStore.silenceWindowHours(),
+            nowEpochMs = clock.millis(),
+            trackingStartedEpochMs = statusStore.trackingStartedEpochMs(),
+            lastSeenByBit = statusStore.lastSeenByBit(),
+            alreadyNudgedBits = statusStore.nudgedBits(),
+        )
+        statusStore.evaluateProtection(listenerAccess, postGranted, allWatchedSilent = silence.allWatchedSilent)
     } catch (e: Exception) {
         Log.e(TAG, "Status check failed: ${e::class.java.simpleName}")
         ProtectionStatus.UNKNOWN

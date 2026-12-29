@@ -82,6 +82,7 @@ private fun HomeRoute(onFontTierChanged: (Int) -> Unit) {
         app?.adminGate?.lock()
         page = HomeRoutePage.HOME
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { app?.refreshProtectionOutputs() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { lockAndCloseSettings() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { lockAndCloseSettings() }
     DisposableEffect(app) { onDispose { app?.adminGate?.lock() } }
@@ -95,7 +96,7 @@ private fun HomeRoute(onFontTierChanged: (Int) -> Unit) {
             onSaveDogName = { app.settingsStore.setDogName(it); settingsVersion++ },
             onSaveReminder = { time ->
                 app.settingsStore.setReminderTime(time)
-                app.reminderScheduler.scheduleNext(time)
+                app.reminderScheduler.scheduleNext(time, lastFiredDateIso = app.statusStore.lastReminderDateIso())
                 settingsVersion++
             },
             onSaveSilenceHours = { app.settingsStore.setSilenceWindowHours(it); settingsVersion++ },

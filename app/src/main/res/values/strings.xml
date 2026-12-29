@@ -259,10 +259,13 @@
     <string name="status_off_notif_title">お見守りがお休み中です</string>
     <string name="status_off_notif_body">タップして設定をご確認ください。</string>
     <string name="channel_reminder_name">毎日のお知らせ</string>
-    <string name="reminder_off_body">本日はお見守りがお休み中でした。タップして設定をご確認ください。</string>
+    <string name="channel_reminder_description">1日1回、お見守りの結果をお届けします。</string>
+    <string name="reminder_off_body">今日はお見守りがお休み中でした。タップして設定をご確認ください。</string>
     <string name="reminder_detections_body">今日は %1$d 件のあやしい連絡が見つかりました。ご家族に相談してみると安心です。</string>
     <string name="reminder_clear_body">今日は %1$s があやしい連絡を見つけませんでした。いつもありがとうございます。</string>
+    <string name="widget_description">お見守りの状態と最終確認時刻を表示します。</string>
     <string name="widget_last_checked">最終確認 %1$s</string>
-    <string name="widget_status_off">お見守りOFF</string>
+    <string name="widget_last_checked_date">最終確認 %1$s</string>
+    <string name="widget_status_off">お休み中</string>
     <string name="widget_status_checking">確認中</string>
 </resources>
