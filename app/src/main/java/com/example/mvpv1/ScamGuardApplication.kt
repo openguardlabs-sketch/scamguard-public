@@ -1,18 +1,24 @@
 package com.example.mvpv1
 
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Application
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.util.Log
 import com.example.mvpv1.alerts.AlertNotifier
 import com.example.mvpv1.alertstore.AlertStore
 import com.example.mvpv1.capture.AlertSink
 import com.example.mvpv1.capture.CaptureHost
+import com.example.mvpv1.capture.ScamNotificationListenerService
 import com.example.mvpv1.engine.api.MessageInput
 import com.example.mvpv1.engine.api.ScamEngine
 import com.example.mvpv1.engine.api.Verdict
 import com.example.mvpv1.engine.stub.EngineProvider
 import com.example.mvpv1.family.FamilyContact
 import com.example.mvpv1.family.FamilyEmergencyHelper
+import com.example.mvpv1.reminder.ReminderScheduler
 import com.example.mvpv1.settings.SessionAdminGate
 import com.example.mvpv1.settings.SettingsKeys
 import com.example.mvpv1.settings.SettingsMigration
@@ -20,10 +26,14 @@ import com.example.mvpv1.settings.SettingsStore
 import com.example.mvpv1.setup.OnboardingStore
 import com.example.mvpv1.stats.DailyStats
 import com.example.mvpv1.stats.SharedPreferencesStatsStorage
+import com.example.mvpv1.status.ProtectionStatus
+import com.example.mvpv1.status.StatusNotifier
+import com.example.mvpv1.status.StatusStore
+import com.example.mvpv1.widget.ShibaWidgetProvider
 import java.time.Clock
 import java.util.UUID
 
-/** Sole composition root wiring capture -> engine -> alertstore -> stats -> alerts -> settings/family. */
+/** Sole composition root wiring capture -> engine -> alertstore -> stats -> alerts -> settings/family -> status/reminder/widget. */
 class ScamGuardApplication : Application(), CaptureHost {
     private val clock: Clock = Clock.systemDefaultZone()
 
@@ -38,6 +48,12 @@ class ScamGuardApplication : Application(), CaptureHost {
     internal lateinit var adminGate: SessionAdminGate
         private set
     internal lateinit var familyHelper: FamilyEmergencyHelper
+        private set
+    internal lateinit var statusStore: StatusStore
+        private set
+    internal lateinit var statusNotifier: StatusNotifier
+        private set
+    internal lateinit var reminderScheduler: ReminderScheduler
         private set
 
     override lateinit var scamEngine: ScamEngine
@@ -60,12 +76,49 @@ class ScamGuardApplication : Application(), CaptureHost {
             val fam = settingsStore.family()
             FamilyContact(phone = fam.phone, preferredMethodId = fam.preferredApp.storedId)
         }
+        statusStore = StatusStore(this, clock)
+        statusNotifier = StatusNotifier(this).apply { createChannel() }
+        reminderScheduler = ReminderScheduler(this, clock)
         scamEngine = EngineProvider.create()
         alertStore = AlertStore(clock)
         dailyStats = DailyStats(SharedPreferencesStatsStorage(this), clock)
         alertNotifier = AlertNotifier(this, clock).apply { createChannels() }
         alertSink = AlertSink(::handleAlert)
     }
+
+    override fun onListenerConnected() {
+        statusStore.markListenerConnected()
+        val status = evaluateProtectionStatus()
+        statusNotifier.updateProtectionNotice(status)
+        reminderScheduler.scheduleNext(settingsStore.reminderTime())
+        ShibaWidgetProvider.refreshAll(this)
+    }
+
+    override fun onListenerDisconnected() {
+        statusStore.markListenerDisconnected()
+        statusNotifier.updateProtectionNotice(ProtectionStatus.OFF)
+        ShibaWidgetProvider.refreshAll(this)
+    }
+
+    override fun onTargetMessageObserved(appPackage: String) {
+        statusStore.recordObserved(appPackage)
+        ShibaWidgetProvider.refreshAll(this)
+    }
+
+    internal fun evaluateProtectionStatus(): ProtectionStatus = try {
+        val nm = getSystemService(NotificationManager::class.java)
+        val listenerAccess = nm?.isNotificationListenerAccessGranted(
+            ComponentName(this, ScamNotificationListenerService::class.java),
+        ) == true
+        val postGranted = checkSelfPermission(POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
+            nm?.areNotificationsEnabled() == true
+        statusStore.evaluateProtection(listenerAccess, postGranted)
+    } catch (e: Exception) {
+        Log.e(TAG, "Status check failed: ${e::class.java.simpleName}")
+        ProtectionStatus.UNKNOWN
+    }
+
+    internal fun evaluateCurrentProtectionOn(): Boolean = evaluateProtectionStatus() == ProtectionStatus.ON
 
     /** Removes the exact shared card from RAM and cancels its notification; never decrements daily stats. */
     internal fun confirmAlertShared(cardId: String) {

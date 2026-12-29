@@ -254,4 +254,15 @@
     <string name="family_try_sms">SMSを使う</string>
     <string name="family_contact_title">ご家族に連絡する</string>
     <string name="sun_cd_hold">詳細設定。5秒間長押しすると開きます。</string>
+    <string name="channel_status_name">お見守りの状態</string>
+    <string name="channel_status_description">お見守りがお休み中のときにお知らせします。</string>
+    <string name="status_off_notif_title">お見守りがお休み中です</string>
+    <string name="status_off_notif_body">タップして設定をご確認ください。</string>
+    <string name="channel_reminder_name">毎日のお知らせ</string>
+    <string name="reminder_off_body">本日はお見守りがお休み中でした。タップして設定をご確認ください。</string>
+    <string name="reminder_detections_body">今日は %1$d 件のあやしい連絡が見つかりました。ご家族に相談してみると安心です。</string>
+    <string name="reminder_clear_body">今日は %1$s があやしい連絡を見つけませんでした。いつもありがとうございます。</string>
+    <string name="widget_last_checked">最終確認 %1$s</string>
+    <string name="widget_status_off">お見守りOFF</string>
+    <string name="widget_status_checking">確認中</string>
 </resources>

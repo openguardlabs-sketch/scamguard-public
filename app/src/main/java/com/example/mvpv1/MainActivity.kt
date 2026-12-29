@@ -93,7 +93,11 @@ private fun HomeRoute(onFontTierChanged: (Int) -> Unit) {
             state = snapshot,
             onSaveFamily = { app.settingsStore.saveFamily(it); settingsVersion++ },
             onSaveDogName = { app.settingsStore.setDogName(it); settingsVersion++ },
-            onSaveReminder = { app.settingsStore.setReminderTime(it); settingsVersion++ },
+            onSaveReminder = { time ->
+                app.settingsStore.setReminderTime(time)
+                app.reminderScheduler.scheduleNext(time)
+                settingsVersion++
+            },
             onSaveSilenceHours = { app.settingsStore.setSilenceWindowHours(it); settingsVersion++ },
             onSaveFontTier = { tier ->
                 app.settingsStore.setFontScaleTier(tier)
