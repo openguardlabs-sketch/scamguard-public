@@ -24,6 +24,7 @@ internal enum class HomeAction { SCAMS, FAMILY, STATS, SETTINGS, DISMISS_NOTICE 
 internal data class HomeUiState(
     val status: ProtectionVisualState = ProtectionVisualState.CHECKING,
     val suspiciousCount: Int = 0,
+    val dogName: String? = null,
     val noticeTitle: String? = null,
     val noticeBody: String? = null,
     val noticeTone: NoticeTone = NoticeTone.INFO
@@ -102,6 +103,7 @@ private fun OffStateChip() {
 
 @Composable
 private fun HeroStatus(state: HomeUiState) {
+    val activeDog = state.dogName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.dog_name)
     val heading = when (state.status) {
         ProtectionVisualState.ON -> stringResource(R.string.preview_toggle_on)
         ProtectionVisualState.OFF -> stringResource(R.string.preview_toggle_off)
@@ -116,7 +118,7 @@ private fun HeroStatus(state: HomeUiState) {
         state.status == ProtectionVisualState.OFF -> stringResource(R.string.status_off_sub)
         state.status == ProtectionVisualState.CHECKING -> stringResource(R.string.status_checking_sub)
         state.suspiciousCount > 0 -> stringResource(R.string.rock_scams_sub, state.suspiciousCount)
-        else -> stringResource(R.string.status_protected_sub)
+        else -> stringResource(R.string.status_protected_title, activeDog)
     }
     // Soft translucent backing guarantees >=7:1 contrast even if 200% text expands over Mount Fuji.
     Surface(shape = RoundedCornerShape(24.dp), color = WashiCream.copy(alpha = 0.78f)) {

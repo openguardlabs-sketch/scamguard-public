@@ -59,6 +59,9 @@ class DailyReminderReceiver : BroadcastReceiver() {
         }
         val tapIntent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .apply {
+                if (message is ReminderMessage.DetectionsFound) putExtra(EXTRA_OPEN_SCAMS, true)
+            }
         val pending = PendingIntent.getActivity(context, REMINDER_NOTIF_ID, tapIntent, PendingIntent.FLAG_IMMUTABLE)
         val publicVer = Notification.Builder(context, CHANNEL_REMINDER_ID)
             .setSmallIcon(R.drawable.ic_notification_guard)
@@ -101,5 +104,6 @@ class DailyReminderReceiver : BroadcastReceiver() {
         private val DEFAULT_REMINDER_TIME: LocalTime = LocalTime.of(19, 0)
         const val CHANNEL_REMINDER_ID = "daily_reminder_v1"
         const val REMINDER_NOTIF_ID = 9002
+        const val EXTRA_OPEN_SCAMS = "com.example.mvpv1.extra.OPEN_SCAMS"
     }
 }

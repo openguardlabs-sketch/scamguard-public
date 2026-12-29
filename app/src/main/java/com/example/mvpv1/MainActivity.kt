@@ -1,5 +1,6 @@
 package com.example.mvpv1
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
@@ -11,45 +12,38 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.example.mvpv1.alerts.AlertPolicy
 import com.example.mvpv1.family.FamilyContact
 import com.example.mvpv1.family.FamilyResult
+import com.example.mvpv1.reminder.DailyReminderReceiver
 import com.example.mvpv1.settings.AdvancedSettingsScreen
 import com.example.mvpv1.settings.SettingsUiState
 import com.example.mvpv1.setup.OnboardingGate
-import com.example.mvpv1.ui.home.FamilyContactSheet
-import com.example.mvpv1.ui.home.HomeAction
-import com.example.mvpv1.ui.home.HomeScreen
-import com.example.mvpv1.ui.home.HomeUiState
-import com.example.mvpv1.ui.home.NoticeTone
-import com.example.mvpv1.ui.home.ProtectionVisualState
-import com.example.mvpv1.ui.theme.BubbleCream
-import com.example.mvpv1.ui.theme.BubbleInkTitle
+import com.example.mvpv1.status.ProtectionStatus
+import com.example.mvpv1.ui.home.*
 import com.example.mvpv1.ui.theme.MvpV1Theme
 import com.example.mvpv1.ui.theme.ProtectDialogWindow
+import java.time.Instant
+import java.time.format.DateTimeFormatter
 
-private enum class HomeRoutePage { HOME, SETTINGS }
+private enum class HomeRoutePage { HOME, SCAMS, DETAIL, SETTINGS }
 private enum class HomeFamilyDialog { NONE, SHEET, NUMBER_NOT_SET, APP_UNAVAILABLE, DIAL_UNAVAILABLE }
 private const val HOME_LAUNCH_GUARD_MS = 600L
+private val CARD_TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 class MainActivity : ComponentActivity() {
+    private var openScamsRequest by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -58,68 +52,62 @@ class MainActivity : ComponentActivity() {
         )
         // Guard SunHitTarget and Advanced Settings against tapjacking overlays.
         window.decorView.filterTouchesWhenObscured = true
-        setContent { MvpV1Theme { OnboardingGate { onFontTierChanged -> HomeRoute(onFontTierChanged) } } }
+        if (intent?.getBooleanExtra(DailyReminderReceiver.EXTRA_OPEN_SCAMS, false) == true) {
+            openScamsRequest++
+        }
+        setContent {
+            MvpV1Theme {
+                OnboardingGate { onFontTierChanged ->
+                    HomeRoute(openScamsRequest, onFontTierChanged)
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(DailyReminderReceiver.EXTRA_OPEN_SCAMS, false)) {
+            openScamsRequest++
+        }
     }
 }
 
 @Composable
-private fun HomeRoute(onFontTierChanged: (Int) -> Unit) {
+private fun HomeRoute(openScamsRequest: Int, onFontTierChanged: (Int) -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as? ScamGuardApplication
-    // Honest default: CHECKING until real listener/status box is wired (never fake ON).
-    var status by rememberSaveable { mutableStateOf(ProtectionVisualState.CHECKING) }
-    var notice by remember { mutableStateOf<Triple<String, String, NoticeTone>?>(null) }
-    // Security: SETTINGS route is strictly in-memory (`remember`, never `rememberSaveable`).
+    // Security: SETTINGS route and selectedCardId stay strictly in RAM (`remember`, never `rememberSaveable`).
     var page by remember { mutableStateOf(HomeRoutePage.HOME) }
+    var selectedCardId by remember { mutableStateOf<String?>(null) }
     var familyDialog by remember { mutableStateOf(HomeFamilyDialog.NONE) }
-    var settingsVersion by remember { mutableIntStateOf(0) }
+    var showStatsDialog by remember { mutableStateOf(false) }
+    var refreshTick by remember { mutableIntStateOf(0) }
     var lastLaunchMs by remember { mutableLongStateOf(0L) }
-    val snack = remember { SnackbarHostState() }
-    var taps by rememberSaveable { mutableIntStateOf(0) }
-    var pendingTap by remember { mutableStateOf<Pair<Int, HomeAction>?>(null) }
 
     val lockAndCloseSettings = {
         app?.adminGate?.lock()
-        page = HomeRoutePage.HOME
+        if (page == HomeRoutePage.SETTINGS) page = HomeRoutePage.HOME
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { app?.refreshProtectionOutputs() }
+    LaunchedEffect(openScamsRequest) {
+        if (openScamsRequest > 0) page = HomeRoutePage.SCAMS
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        app?.refreshProtectionOutputs()
+        refreshTick++
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { lockAndCloseSettings() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { lockAndCloseSettings() }
     DisposableEffect(app) { onDispose { app?.adminGate?.lock() } }
-    BackHandler(enabled = page == HomeRoutePage.SETTINGS) { lockAndCloseSettings() }
-
-    if (page == HomeRoutePage.SETTINGS && app != null) {
-        val snapshot = remember(settingsVersion) { readSettingsUiState(app) }
-        AdvancedSettingsScreen(
-            state = snapshot,
-            onSaveFamily = { app.settingsStore.saveFamily(it); settingsVersion++ },
-            onSaveDogName = { app.settingsStore.setDogName(it); settingsVersion++ },
-            onSaveReminder = { time ->
-                app.settingsStore.setReminderTime(time)
-                app.reminderScheduler.scheduleNext(time, lastFiredDateIso = app.statusStore.lastReminderDateIso())
-                settingsVersion++
-            },
-            onSaveSilenceHours = { app.settingsStore.setSilenceWindowHours(it); settingsVersion++ },
-            onSaveFontTier = { tier ->
-                app.settingsStore.setFontScaleTier(tier)
-                onFontTierChanged(tier)
-                settingsVersion++
-            },
-            onClose = lockAndCloseSettings,
-        )
-        return
-    }
-
-    val titleRes = when (pendingTap?.second) {
-        HomeAction.SCAMS -> R.string.rock_scams_title
-        HomeAction.STATS -> R.string.rock_stats_title
-        else -> 0
-    }
-    LaunchedEffect(pendingTap) {
-        if (pendingTap != null && titleRes != 0) {
-            snack.showSnackbar(ctx.getString(R.string.tap_feedback_format, ctx.getString(titleRes)))
+    BackHandler(enabled = page != HomeRoutePage.HOME) {
+        page = when (page) {
+            HomeRoutePage.DETAIL -> { selectedCardId = null; HomeRoutePage.SCAMS }
+            HomeRoutePage.SETTINGS -> { app?.adminGate?.lock(); HomeRoutePage.HOME }
+            else -> HomeRoutePage.HOME
         }
     }
+
+    val live = remember(refreshTick, page) { readHomeSnapshot(app, ctx) }
     val canLaunch = {
         val now = SystemClock.elapsedRealtime()
         if (now - lastLaunchMs < HOME_LAUNCH_GUARD_MS) false else { lastLaunchMs = now; true }
@@ -143,22 +131,84 @@ private fun HomeRoute(onFontTierChanged: (Int) -> Unit) {
             }
         }
     }
-    Box(Modifier.fillMaxSize()) {
-        HomeScreen(
-            state = HomeUiState(status, 0, notice?.first, notice?.second, notice?.third ?: NoticeTone.INFO),
-            onAction = { action ->
-                when (action) {
-                    HomeAction.DISMISS_NOTICE -> notice = null
-                    HomeAction.SETTINGS -> app?.adminGate?.requestAccess { page = HomeRoutePage.SETTINGS }
-                    HomeAction.FAMILY -> familyDialog = HomeFamilyDialog.SHEET
-                    HomeAction.SCAMS, HomeAction.STATS -> { taps++; pendingTap = taps to action }
+
+    when (page) {
+        HomeRoutePage.SETTINGS -> if (app != null) {
+            AdvancedSettingsScreen(
+                state = remember(refreshTick) { readSettingsUiState(app) },
+                onSaveFamily = { app.settingsStore.saveFamily(it); refreshTick++ },
+                onSaveDogName = { app.settingsStore.setDogName(it); refreshTick++ },
+                onSaveReminder = { time ->
+                    app.settingsStore.setReminderTime(time)
+                    app.reminderScheduler.scheduleNext(time, lastFiredDateIso = app.statusStore.lastReminderDateIso())
+                    refreshTick++
+                },
+                onSaveSilenceHours = { app.settingsStore.setSilenceWindowHours(it); refreshTick++ },
+                onSaveFontTier = { tier ->
+                    app.settingsStore.setFontScaleTier(tier)
+                    onFontTierChanged(tier)
+                    refreshTick++
+                },
+                onClose = { app.adminGate.lock(); page = HomeRoutePage.HOME },
+            )
+        }
+        HomeRoutePage.SCAMS -> ScamLogScreen(
+            cards = live.cards,
+            todayCount = live.todayCount,
+            status = live.status,
+            dogName = live.dogName,
+            onCheckCard = { id -> selectedCardId = id; page = HomeRoutePage.DETAIL },
+            onRemoveCard = { id -> app?.confirmAlertShared(id); refreshTick++ },
+            onBack = { page = HomeRoutePage.HOME },
+        )
+        HomeRoutePage.DETAIL -> {
+            val detail = remember(selectedCardId, refreshTick) { readMessageDetail(app, ctx, selectedCardId) }
+            MessageDetailScreen(
+                detail = detail,
+                onInformFamily = { familyDialog = HomeFamilyDialog.SHEET },
+                onAcknowledge = {
+                    // Decision 3: dismiss notification bar only; keep card in RAM until day rollover.
+                    selectedCardId?.let { app?.alertNotifier?.cancel(it) }
+                    selectedCardId = null
+                    page = HomeRoutePage.SCAMS
+                },
+                onBack = { selectedCardId = null; page = HomeRoutePage.SCAMS },
+            )
+        }
+        HomeRoutePage.HOME -> Box(Modifier.fillMaxSize()) {
+            HomeScreen(
+                state = HomeUiState(status = live.status, suspiciousCount = live.cards.size, dogName = live.dogName),
+                onAction = { action ->
+                    when (action) {
+                        HomeAction.SCAMS -> { refreshTick++; page = HomeRoutePage.SCAMS }
+                        HomeAction.FAMILY -> familyDialog = HomeFamilyDialog.SHEET
+                        HomeAction.STATS -> { refreshTick++; showStatsDialog = true }
+                        HomeAction.SETTINGS -> app?.adminGate?.requestAccess { page = HomeRoutePage.SETTINGS }
+                        HomeAction.DISMISS_NOTICE -> Unit
+                    }
+                },
+            )
+        }
+    }
+
+    if (showStatsDialog) {
+        val statusRes = when (live.status) {
+            ProtectionVisualState.ON -> R.string.stats_state_on
+            ProtectionVisualState.OFF -> R.string.stats_state_off
+            ProtectionVisualState.CHECKING -> R.string.stats_state_checking
+        }
+        AlertDialog(
+            onDismissRequest = { showStatsDialog = false },
+            title = { ProtectDialogWindow(); Text(stringResource(R.string.stats_dialog_title)) },
+            text = { Text(stringResource(R.string.stats_dialog_body, live.todayCount, live.cards.size, stringResource(statusRes))) },
+            confirmButton = {
+                TextButton(onClick = { showStatsDialog = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.warning_close))
                 }
             },
         )
-        SnackbarHost(snack, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp, start = 18.dp, end = 18.dp)) { data ->
-            Snackbar(snackbarData = data, containerColor = BubbleInkTitle, contentColor = BubbleCream, shape = RoundedCornerShape(16.dp))
-        }
     }
+
     HomeFamilyDialogs(
         dialog = familyDialog,
         showSmsFallback = app?.familyHelper?.preferredMethodId() != FamilyContact.METHOD_SMS,
@@ -167,6 +217,46 @@ private fun HomeRoute(onFontTierChanged: (Int) -> Unit) {
         onRetrySms = { launchMessage(FamilyContact.METHOD_SMS) },
         onDismiss = { familyDialog = HomeFamilyDialog.NONE },
     )
+}
+
+private data class HomeLiveSnapshot(
+    val status: ProtectionVisualState,
+    val cards: List<LogCardSummary>,
+    val todayCount: Int,
+    val dogName: String,
+)
+
+private fun readHomeSnapshot(app: ScamGuardApplication?, ctx: android.content.Context): HomeLiveSnapshot {
+    val defaultDog = ctx.getString(R.string.dog_name)
+    if (app == null) return HomeLiveSnapshot(ProtectionVisualState.CHECKING, emptyList(), 0, defaultDog)
+    val status = when (app.evaluateProtectionStatus()) {
+        ProtectionStatus.ON -> ProtectionVisualState.ON
+        ProtectionStatus.OFF -> ProtectionVisualState.OFF
+        ProtectionStatus.UNKNOWN -> ProtectionVisualState.CHECKING
+    }
+    val fallbackApp = ctx.getString(R.string.alert_app_unknown)
+    val cards = runCatching {
+        app.alertStore.getAll().map { card ->
+            val time = Instant.ofEpochMilli(card.timestamp).atZone(app.clock.zone).toLocalTime().format(CARD_TIME_FMT)
+            LogCardSummary(
+                cardId = card.id,
+                appLabel = AlertPolicy.knownAppLabel(card.appPackage) ?: fallbackApp,
+                timeLabel = time,
+                level = card.level,
+            )
+        }
+    }.getOrDefault(emptyList())
+    val todayCount = runCatching { app.dailyStats.todayCount() }.getOrDefault(0)
+    val dogName = runCatching { app.settingsStore.dogName() }.getOrNull() ?: defaultDog
+    return HomeLiveSnapshot(status, cards, todayCount, dogName)
+}
+
+private fun readMessageDetail(app: ScamGuardApplication?, ctx: android.content.Context, cardId: String?): MessageDetailView? {
+    if (app == null || cardId == null) return null
+    val card = runCatching { app.alertStore.getById(cardId) }.getOrNull() ?: return null
+    val time = Instant.ofEpochMilli(card.timestamp).atZone(app.clock.zone).toLocalTime().format(CARD_TIME_FMT)
+    val appLabel = AlertPolicy.knownAppLabel(card.appPackage) ?: ctx.getString(R.string.alert_app_unknown)
+    return MessageDetailView(card.id, appLabel, time, card.level, card.titleOrSender, card.body)
 }
 
 @Composable
