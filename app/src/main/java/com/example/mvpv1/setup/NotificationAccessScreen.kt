@@ -95,6 +95,7 @@ internal fun Flow.NotificationAccessScreen(actions: SetupActions, finish: () -> 
                     },
                     onSecondary = { if (draft.caregiver) back() else finish() }
                 )
+                if (!draft.caregiver) FinalSetupExtras(actions) { message = it }
             }
             androidx.compose.animation.AnimatedVisibility(showCue, enter = fadeIn(tween(180)), exit = fadeOut(tween(180)), modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                 ScrollCueOverlay(hintRes = R.string.setup_scroll_more) { scrollDown = true }

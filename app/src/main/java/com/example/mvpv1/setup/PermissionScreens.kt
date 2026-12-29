@@ -1,21 +1,32 @@
 package com.example.mvpv1.setup
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.mvpv1.R
+import com.example.mvpv1.ui.theme.BubbleCream
+import com.example.mvpv1.ui.theme.BubbleInkSub
 import com.example.mvpv1.ui.theme.BubbleInkTitle
 import com.example.mvpv1.ui.theme.ProtectionGreen
 import com.example.mvpv1.ui.theme.SealInk
+import com.example.mvpv1.ui.theme.Typography
 
 @Composable
 internal fun Flow.Caregiver(actions: SetupActions, finish: () -> Unit) {
@@ -37,8 +48,42 @@ internal fun Flow.Caregiver(actions: SetupActions, finish: () -> Unit) {
     PermissionStatus(actions)
     Action(R.string.setup_permissions, primary = false) { tryNavigate(Page.Care) { page = Page.Access } }
     Note(R.string.setup_battery)
+    FinalSetupExtras(actions) { message = it }
     if (draft.apps == 0 || draft.relationship < 0) Body(R.string.setup_optional)
     Action(R.string.setup_finish, enabled = hasValidPhone() && !phoneRejectedPaste, click = finish)
+}
+
+/** Shared final-screen extras: 5-second hanko-seal hint (shown once) and optional widget pin button. */
+@Composable
+internal fun FinalSetupExtras(actions: SetupActions, onWidgetUnavailable: (Int) -> Unit) {
+    var widgetRequested by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = BubbleCream,
+            border = BorderStroke(1.dp, ProtectionGreen.copy(alpha = 0.28f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    stringResource(R.string.setup_admin_gesture_title),
+                    Modifier.semantics { heading() },
+                    color = ProtectionGreen,
+                    style = Typography.titleMedium,
+                )
+                Text(stringResource(R.string.setup_admin_gesture_hint), color = BubbleInkTitle, style = Typography.bodyLarge)
+            }
+        }
+        Text(stringResource(R.string.setup_pin_widget_note), color = BubbleInkSub, style = Typography.bodyMedium)
+        Action(R.string.setup_pin_widget, primary = false) {
+            val requested = actions.pinWidget()
+            widgetRequested = requested
+            if (!requested) onWidgetUnavailable(R.string.setup_widget_unavailable)
+        }
+        if (widgetRequested) {
+            Text(stringResource(R.string.setup_widget_requested), color = BubbleInkSub, style = Typography.bodyMedium)
+        }
+    }
 }
 
 @Composable

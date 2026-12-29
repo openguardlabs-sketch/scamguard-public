@@ -178,6 +178,12 @@
     <string name="setup_ok">閉じる</string>
     <string name="setup_invalid">電話番号を確認してください。数字は15桁までです。</string>
     <string name="setup_optional">アプリや頼れる人を選んでいない場合、その項目は未設定のままです。</string>
+    <string name="setup_admin_gesture_title">ご家族向けの設定について</string>
+    <string name="setup_admin_gesture_hint">設定を変えたいときは、このアプリのホーム画面の右上にある印を5秒間押し続けてください。</string>
+    <string name="setup_pin_widget">スマートフォンのホーム画面にウィジェットを追加</string>
+    <string name="setup_pin_widget_note">お見守りの状態をスマートフォンのホーム画面で確認できるようになります（任意）。</string>
+    <string name="setup_widget_requested">ウィジェットの追加をお願いしました。画面が表示されない場合は、スマートフォンのホーム画面を長押しして確認できます。</string>
+    <string name="setup_widget_unavailable">この端末ではここからウィジェットを追加できませんでした。必要な場合はスマートフォンのホーム画面を長押しして追加してください。</string>
     <string name="settings_subtitle">ご家族と一緒に設定してください</string>
     <string name="settings_anti_coaching">電話で番号の変更を頼まれたら、いったん電話を切ってください。いつもの番号でご家族に確認しましょう。</string>
     <string name="settings_sec_family">ご家族への連絡</string>

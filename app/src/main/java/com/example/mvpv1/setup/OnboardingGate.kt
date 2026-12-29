@@ -47,7 +47,8 @@ private enum class SetupMessage(val resId: Int) {
     PENDING(R.string.setup_pending),
     UNAVAILABLE(R.string.setup_unavailable),
     NO_POST(R.string.setup_no_post),
-    PHONE_LOST(R.string.setup_phone_lost_notice);
+    PHONE_LOST(R.string.setup_phone_lost_notice),
+    WIDGET_UNAVAILABLE(R.string.setup_widget_unavailable);
 
     companion object {
         fun fromResId(id: Int): SetupMessage = entries.firstOrNull { it.resId == id } ?: NONE
@@ -183,6 +184,7 @@ internal fun OnboardingGate(home: @Composable (onFontTierChanged: (Int) -> Unit)
             flow.message = 0
             flow.draft = Draft(tier = finalDraft.tier)
             store.finish(finalDraft)
+            (context.applicationContext as? com.example.mvpv1.ScamGuardApplication)?.refreshProtectionOutputs()
         }
     }
     CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {

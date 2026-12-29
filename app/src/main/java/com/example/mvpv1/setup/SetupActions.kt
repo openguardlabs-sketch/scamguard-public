@@ -9,12 +9,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.mvpv1.R
+import com.example.mvpv1.ScamGuardApplication
 
 // POST_NOTIFICATIONS is declared in AndroidManifest.xml (Step 7).
 private const val POST_DECLARED = true
@@ -37,7 +40,8 @@ internal class SetupActions(
     val dial: (String) -> Unit,
     val practice: (Int, String) -> Boolean,
     val consent: () -> Unit,
-    val openAppInfo: () -> Unit
+    val openAppInfo: () -> Unit,
+    val pinWidget: () -> Boolean
 )
 
 private data class Grants(val listener: Boolean = false, val posting: Boolean = false)
@@ -59,6 +63,7 @@ internal fun rememberSetupActions(onError: (Int) -> Unit): SetupActions {
     val context = LocalContext.current
     var grants by remember(context) { mutableStateOf(context.grants()) }
     var launching by remember { mutableStateOf(false) }
+    var lastPinMs by remember { mutableLongStateOf(-1_000L) }
     var askedPostOnce by rememberSaveable { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         grants = context.grants()
@@ -106,6 +111,13 @@ internal fun rememberSetupActions(onError: (Int) -> Unit): SetupActions {
         },
         openAppInfo = {
             guardedOpen { Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)) }
+        },
+        pinWidget = {
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastPinMs < 1_000L) true else {
+                lastPinMs = now
+                (context.applicationContext as? ScamGuardApplication)?.requestPinShibaWidget() == true
+            }
         }
     )
 }
