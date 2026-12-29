@@ -61,6 +61,30 @@ internal class StatusStore(
         readPositiveLong(KEY_TRACKING_STARTED_MS)
     }
 
+    /** Seeds per-bit start anchors once when [supportedMask] expands so upgraded users do not hit false OFF. */
+    fun ensureSupportedMaskAnchored(supportedMask: Int = StatusAppBits.SUPPORTED_MASK) = synchronized(lock) {
+        val previousMask = prefs.all[KEY_SUPPORTED_MASK_SEEN] as? Int ?: LEGACY_SUPPORTED_MASK
+        if (previousMask == supportedMask) return@synchronized
+        val editor = prefs.edit().putInt(KEY_SUPPORTED_MASK_SEEN, supportedMask)
+        seedNewBitAnchors(editor, supportedMask and previousMask.inv(), clock.millis())
+        editor.apply()
+    }
+
+    private fun seedNewBitAnchors(editor: SharedPreferences.Editor, newBits: Int, now: Long) {
+        if (readPositiveLong(KEY_TRACKING_STARTED_MS) == null || newBits == 0) return
+        (0 until MAX_BITS)
+            .filter { (newBits and (1 shl it)) != 0 }
+            .filter { readPositiveLong(lastSeenKey(it)) == null && readPositiveLong(bitAnchorKey(it)) == null }
+            .forEach { editor.putLong(bitAnchorKey(it), now) }
+    }
+
+    fun trackingAnchorsByBit(): Map<Int, Long> = synchronized(lock) {
+        val now = clock.millis()
+        (0 until MAX_BITS).mapNotNull { bit ->
+            readPositiveLong(bitAnchorKey(bit))?.coerceAtMost(now)?.let { bit to it }
+        }.toMap()
+    }
+
     fun lastSeenByBit(): Map<Int, Long> = synchronized(lock) {
         val now = clock.millis()
         (0 until MAX_BITS).mapNotNull { bit ->
@@ -125,9 +149,12 @@ internal class StatusStore(
         const val KEY_TRACKING_STARTED_MS = "tracking_started_ms"
         const val KEY_LAST_REMINDER_DATE = "last_reminder_date"
         const val KEY_LAST_SCHEDULED_DATE = "last_scheduled_date"
+        const val KEY_SUPPORTED_MASK_SEEN = "supported_mask_seen"
+        const val LEGACY_SUPPORTED_MASK = 0x3803
         const val MAX_BITS = 16
 
         fun lastSeenKey(bit: Int): String = "last_seen_bit_$bit"
+        fun bitAnchorKey(bit: Int): String = "bit_anchor_$bit"
         fun nudgedKey(bit: Int): String = "nudged_bit_$bit"
     }
 }

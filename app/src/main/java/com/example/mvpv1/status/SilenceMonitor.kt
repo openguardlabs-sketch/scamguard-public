@@ -24,6 +24,7 @@ internal object SilenceMonitor {
         trackingStartedEpochMs: Long?,
         lastSeenByBit: Map<Int, Long>,
         alreadyNudgedBits: Set<Int>,
+        bitAnchors: Map<Int, Long> = emptyMap(),
     ): SilenceEvaluation {
         val effectiveMask = watchedMask and supportedMask
         val windowMs = windowHours.coerceAtLeast(1) * MS_PER_HOUR
@@ -31,7 +32,7 @@ internal object SilenceMonitor {
         if (effectiveBits.isEmpty()) return SilenceEvaluation(emptyList(), emptyList(), allWatchedSilent = false)
 
         val silentBits = effectiveBits.filter { bit ->
-            val anchor = lastSeenByBit[bit] ?: trackingStartedEpochMs ?: nowEpochMs
+            val anchor = lastSeenByBit[bit] ?: bitAnchors[bit] ?: trackingStartedEpochMs ?: nowEpochMs
             nowEpochMs - anchor >= windowMs
         }
         val newNudges = silentBits.filterNot { it in alreadyNudgedBits }

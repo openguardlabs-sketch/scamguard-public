@@ -2,7 +2,11 @@ package com.example.mvpv1.status
 
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
+import com.example.mvpv1.alerts.AlertPolicy
+import com.example.mvpv1.capture.TargetAppRegistry
+import com.example.mvpv1.setup.WATCH_APPS_MASK
 import com.example.mvpv1.setup.WatchApp
+import com.example.mvpv1.ui.home.ScamLogSanitizer
 import com.example.mvpv1.widget.ShibaWidgetProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,13 +77,99 @@ internal class StatusStoreTest {
         assertEquals(start.toEpochMilli(), store.trackingStartedEpochMs())
     }
 
-    @Test fun statusAppBitsMatchWatchAppOrdinals() {
+    @Test fun statusAppBitsMatchAllWatchAppOrdinalsRegistryAndExactLabels() {
+        assertEquals(WATCH_APPS_MASK, StatusAppBits.SUPPORTED_MASK)
         assertEquals(WatchApp.LINE.ordinal, StatusAppBits.LINE_BIT)
         assertEquals(WatchApp.SMS.ordinal, StatusAppBits.SMS_BIT)
+        assertEquals(WatchApp.GMAIL.ordinal, StatusAppBits.GMAIL_BIT)
+        assertEquals(WatchApp.YAHOO_MAIL.ordinal, StatusAppBits.YAHOO_MAIL_BIT)
+        assertEquals(WatchApp.DOCOMO_MAIL.ordinal, StatusAppBits.DOCOMO_MAIL_BIT)
+        assertEquals(WatchApp.AU_MAIL.ordinal, StatusAppBits.AU_MAIL_BIT)
+        assertEquals(WatchApp.SB_MAIL.ordinal, StatusAppBits.SB_MAIL_BIT)
+        assertEquals(WatchApp.RAKUTEN_MAIL.ordinal, StatusAppBits.RAKUTEN_MAIL_BIT)
+        assertEquals(WatchApp.OUTLOOK.ordinal, StatusAppBits.OUTLOOK_BIT)
+        assertEquals(WatchApp.INSTAGRAM.ordinal, StatusAppBits.INSTAGRAM_BIT)
+        assertEquals(WatchApp.X_TWITTER.ordinal, StatusAppBits.X_TWITTER_BIT)
         assertEquals(WatchApp.MESSENGER.ordinal, StatusAppBits.MESSENGER_BIT)
         assertEquals(WatchApp.WHATSAPP.ordinal, StatusAppBits.WHATSAPP_BIT)
         assertEquals(WatchApp.TELEGRAM.ordinal, StatusAppBits.TELEGRAM_BIT)
+        assertEquals(WatchApp.DISCORD.ordinal, StatusAppBits.DISCORD_BIT)
+        assertEquals(WatchApp.WECHAT.ordinal, StatusAppBits.WECHAT_BIT)
+        val expected = listOf(
+            Tuple("jp.naver.line.android", StatusAppBits.LINE_BIT, "LINE", "LN"),
+            Tuple("com.google.android.apps.messaging", StatusAppBits.SMS_BIT, "SMS", "SM"),
+            Tuple("com.samsung.android.messaging", StatusAppBits.SMS_BIT, "SMS", "SM"),
+            Tuple("com.android.mms", StatusAppBits.SMS_BIT, "SMS", "SM"),
+            Tuple("com.nttdocomo.android.msg", StatusAppBits.SMS_BIT, "+メッセージ", "＋"),
+            Tuple("com.kddi.android.cmail", StatusAppBits.SMS_BIT, "+メッセージ", "＋"),
+            Tuple("jp.softbank.mb.plusmessage", StatusAppBits.SMS_BIT, "+メッセージ", "＋"),
+            Tuple("com.google.android.gm", StatusAppBits.GMAIL_BIT, "Gmail", "GM"),
+            Tuple("jp.co.yahoo.android.ymail", StatusAppBits.YAHOO_MAIL_BIT, "Yahoo!メール", "YM"),
+            Tuple("jp.co.nttdocomo.carriermail", StatusAppBits.DOCOMO_MAIL_BIT, "ドコモメール", "DM"),
+            Tuple("com.nttdocomo.android.docomomail", StatusAppBits.DOCOMO_MAIL_BIT, "ドコモメール", "DM"),
+            Tuple("com.kddi.android.aumail", StatusAppBits.AU_MAIL_BIT, "auメール", "AU"),
+            Tuple("jp.softbank.mb.mail", StatusAppBits.SB_MAIL_BIT, "ソフトバンクメール", "SB"),
+            Tuple("jp.co.yahoo.android.ymobile.mail", StatusAppBits.SB_MAIL_BIT, "Y!mobileメール", "YB"),
+            Tuple("jp.co.rakuten.android.mailer", StatusAppBits.RAKUTEN_MAIL_BIT, "楽天メール", "RM"),
+            Tuple("com.microsoft.office.outlook", StatusAppBits.OUTLOOK_BIT, "Outlook", "OL"),
+            Tuple("com.instagram.android", StatusAppBits.INSTAGRAM_BIT, "Instagram", "IG"),
+            Tuple("com.twitter.android", StatusAppBits.X_TWITTER_BIT, "X", "X"),
+            Tuple("com.facebook.orca", StatusAppBits.MESSENGER_BIT, "Messenger", "MS"),
+            Tuple("com.whatsapp", StatusAppBits.WHATSAPP_BIT, "WhatsApp", "WA"),
+            Tuple("com.whatsapp.w4b", StatusAppBits.WHATSAPP_BIT, "WhatsApp Business", "WB"),
+            Tuple("org.telegram.messenger", StatusAppBits.TELEGRAM_BIT, "Telegram", "TG"),
+            Tuple("com.discord", StatusAppBits.DISCORD_BIT, "Discord", "DC"),
+            Tuple("com.tencent.mm", StatusAppBits.WECHAT_BIT, "WeChat", "WC"),
+        )
+        assertEquals(expected.map { it.pkg }.toSet(), StatusAppBits.packageToBit.keys)
+        assertEquals(WatchApp.entries.map { it.ordinal }.toSet(), expected.map { it.bit }.toSet())
+        val monogramsByLabel = expected.associate { it.label to it.monogram }
+        assertEquals(monogramsByLabel.size, monogramsByLabel.values.toSet().size)
+        expected.forEach { t ->
+            assertTrue("TargetAppRegistry missing ${t.pkg}", TargetAppRegistry.isTarget(t.pkg))
+            assertEquals("Wrong bit for ${t.pkg}", t.bit, StatusAppBits.bitForPackage(t.pkg))
+            assertEquals("Wrong label for ${t.pkg}", t.label, AlertPolicy.knownAppLabel(t.pkg))
+            assertEquals("Wrong monogram for ${t.label}", t.monogram, ScamLogSanitizer.badgeMonogram(t.label))
+        }
     }
+
+    @Test fun upgradeMaskExpansionSeedsFreshAnchorsWithoutFalseOffAndSurvivesRestart() {
+        store.markListenerConnected()
+        store.recordObserved("jp.naver.line.android", watchedMask = 1 shl StatusAppBits.LINE_BIT)
+        val upgradeTime = start.plusSeconds(25 * 3600L)
+        clock.instant = upgradeTime
+
+        val upgraded = StatusStore(prefs, clock)
+        upgraded.markListenerConnected()
+        upgraded.ensureSupportedMaskAnchored(StatusAppBits.SUPPORTED_MASK)
+
+        val anchors = upgraded.trackingAnchorsByBit()
+        assertEquals(upgradeTime.toEpochMilli(), anchors[StatusAppBits.GMAIL_BIT])
+        assertEquals(upgradeTime.toEpochMilli(), anchors[StatusAppBits.YAHOO_MAIL_BIT])
+        assertNull(anchors[StatusAppBits.LINE_BIT])
+
+        val watched = (1 shl StatusAppBits.GMAIL_BIT) or (1 shl StatusAppBits.YAHOO_MAIL_BIT)
+        val eval = SilenceMonitor.evaluate(
+            watchedMask = watched,
+            windowHours = 24,
+            nowEpochMs = upgradeTime.toEpochMilli(),
+            trackingStartedEpochMs = upgraded.trackingStartedEpochMs(),
+            lastSeenByBit = upgraded.lastSeenByBit(),
+            alreadyNudgedBits = upgraded.nudgedBits(),
+            bitAnchors = anchors,
+        )
+        assertFalse(eval.allWatchedSilent)
+        assertTrue(eval.silentBits.isEmpty())
+        assertEquals(start.toEpochMilli(), upgraded.lastSeenByBit()[StatusAppBits.LINE_BIT])
+
+        // Second restart must keep the seeded anchors intact rather than resetting them forward.
+        clock.instant = upgradeTime.plusSeconds(10 * 3600L)
+        val restarted = StatusStore(prefs, clock)
+        restarted.ensureSupportedMaskAnchored(StatusAppBits.SUPPORTED_MASK)
+        assertEquals(upgradeTime.toEpochMilli(), restarted.trackingAnchorsByBit()[StatusAppBits.GMAIL_BIT])
+    }
+
+    private data class Tuple(val pkg: String, val bit: Int, val label: String, val monogram: String)
 
     @Test fun widgetTimestampFormatsTodayVsPreviousDate() {
         val zone = ZoneId.of("Asia/Tokyo")

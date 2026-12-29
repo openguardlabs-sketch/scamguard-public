@@ -10,7 +10,7 @@ internal class SilenceMonitorTest {
 
     @Test fun emptyOrUnsupportedWatchedSetNeverSignalsSilence() {
         val result = SilenceMonitor.evaluate(
-            watchedMask = (1 shl 2) or (1 shl 3), // Gmail + Yahoo Mail (not yet in TargetAppRegistry)
+            watchedMask = (1 shl 16) or (1 shl 17), // Out-of-range bits outside WatchApp / SUPPORTED_MASK
             windowHours = 24,
             nowEpochMs = 48 * hourMs,
             trackingStartedEpochMs = 0L,
@@ -44,6 +44,21 @@ internal class SilenceMonitorTest {
         )
         assertTrue(repeat.newNudgeBits.isEmpty())
         assertFalse(repeat.allWatchedSilent)
+    }
+
+    @Test fun perBitAnchorsPreventFalseSilenceForNewlySupportedBits() {
+        val mask = (1 shl StatusAppBits.GMAIL_BIT) or (1 shl StatusAppBits.YAHOO_MAIL_BIT)
+        val result = SilenceMonitor.evaluate(
+            watchedMask = mask,
+            windowHours = 24,
+            nowEpochMs = 30 * hourMs,
+            trackingStartedEpochMs = 0L,
+            lastSeenByBit = emptyMap(),
+            alreadyNudgedBits = emptySet(),
+            bitAnchors = mapOf(StatusAppBits.GMAIL_BIT to 28 * hourMs, StatusAppBits.YAHOO_MAIL_BIT to 29 * hourMs),
+        )
+        assertTrue(result.silentBits.isEmpty())
+        assertFalse(result.allWatchedSilent)
     }
 
     @Test fun multipleWatchedAppsAllSilentFlagsProtectionOffSignal() {
